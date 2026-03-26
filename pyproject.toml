@@ -19,9 +19,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://confinia.xyz/"
-Documentation = "https://github.com/confinia/confinia#readme"
-Repository = "https://github.com/confinia/confinia"
-Issues = "https://github.com/confinia/confinia/issues"
+Documentation = "https://github.com/bamhann/confinia#readme"
+Repository = "https://github.com/bamhann/confinia"
+Issues = "https://github.com/bamhann/confinia/issues"
 
 [project.scripts]
 confinia = "confinia.cli:main"
