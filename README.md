@@ -5,13 +5,7 @@
 <p align="center">Most of the work in a live market system is measurable: watch state, rebuild evidence, replay conditioned behavior, preserve memory, and keep surfaces current. The scarce layer sits higher: deciding which questions matter, which evidence survives scrutiny, and when a deployment implication is real enough to deserve attention. Confinia is built for that split. It keeps the measurable layer continuous, keeps cognition bounded, keeps quantitative truth outside prose, and keeps the operator close to judgment and capital.</p>
 
 <p align="center">
-  <a href="https://youtu.be/_Vg4MjffpTs">
-    <img src="docs/assets/control-surface.png" alt="Confinia control surface" width="100%" />
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://youtu.be/_Vg4MjffpTs">5-minute walkthrough</a>
+  <img src="docs/assets/control-surface.png" alt="Confinia control surface" width="100%" />
 </p>
 
 ## Live Deployment
