@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "skeptic_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "summary", "counterpoints", "flaw_assessments", "monitoring_risks", "process_findings"],
+  "properties": {
+    "role": { "type": "string", "const": "research_skeptic" },
+    "summary": { "type": "string", "minLength": 1 },
+    "counterpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "title", "body_markdown", "confidence", "urgency", "cited_sources", "questions"],
+        "properties": {
+          "hypothesis_key": { "type": ["string", "null"] },
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "urgency": { "type": "number", "minimum": 0, "maximum": 1 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" },
+          "questions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "flaw_assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "flaw_class", "severity", "should_block", "title", "body_markdown", "repair_tests", "settlement_relevance", "cited_sources"],
+        "properties": {
+          "hypothesis_key": { "type": ["string", "null"] },
+          "flaw_class": {
+            "type": "string",
+            "enum": [
+              "evidence_gap",
+              "redundancy",
+              "position_conflict",
+              "macro_conflict",
+              "vol_surface_gap",
+              "flow_fragility",
+              "timing_fragility",
+              "unclear_invalidation",
+              "claim_not_settleable",
+              "engineering_leakage",
+              "process_redundancy",
+              "other"
+            ]
+          },
+          "severity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "should_block": { "type": "boolean" },
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "repair_tests": { "type": "array", "items": { "type": "string" } },
+          "settlement_relevance": { "type": "string", "minLength": 1 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" }
+        }
+      }
+    },
+    "monitoring_risks": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "process_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "finding", "evidence", "recommended_action", "publication_candidate"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "finding": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "array", "items": { "type": "string" } },
+          "recommended_action": { "type": "string", "enum": ["keep", "tighten", "relax", "monitor", "publish_internal"] },
+          "publication_candidate": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "cited_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_type", "label", "claim", "url"],
+        "properties": {
+          "source_type": { "type": "string", "enum": ["packet", "forum", "memory", "web"] },
+          "label": { "type": "string", "minLength": 1 },
+          "claim": { "type": "string", "minLength": 1 },
+          "url": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

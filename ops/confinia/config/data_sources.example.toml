@@ -1,0 +1,59 @@
+[market_core]
+dsn_env = "CONFINIA_MARKET_CORE_DSN"
+mode = "read_only"
+symbol = "PRIMARY-USD"
+expected_db_role = "collector_core"
+query_max_hours = 168
+
+[market_indicator]
+dsn_env = "CONFINIA_MARKET_INDICATOR_DSN"
+mode = "read_only"
+symbol = "PRIMARY-USD"
+expected_db_role = "indicator_history"
+query_max_days = 90
+
+[macro]
+dsn_env = "CONFINIA_MACRO_DSN"
+mode = "read_only"
+enabled = true
+required = false
+repo_root = ""
+overlay_json_path = ""
+required_groups = ["global", "liquidity", "credit", "demand", "global_liquidity"]
+max_snapshot_age_ms = 5400000
+
+[options]
+dsn_env = "CONFINIA_OPTIONS_DSN"
+mode = "read_only"
+enabled = true
+required = false
+repo_root = ""
+health_json_path = ""
+surface_context_relation = "options_surface_metrics"
+max_snapshot_age_ms = 300000
+max_expiries = 5
+
+[web]
+enabled = true
+require_citations = true
+max_sources_per_cycle = 12
+
+[alpha_lab]
+enabled = true
+required = false
+latest_json_path = "alpha-lab/var/control_plane/latest_lab.json"
+latest_research_json_path = "alpha-lab/var/control_plane/latest_research.json"
+health_json_path = "alpha-lab/var/control_plane/hl_alpha_lab_health.json"
+max_snapshot_age_ms = 21600000
+max_candidate_rows = 24
+max_attention_rows = 16
+max_focus_rows = 6
+max_sleeve_rows = 12
+
+[position_backend]
+enabled = false
+base_url = "http://127.0.0.1:8080"
+timeout_s = 3
+required = false
+token_env = "CONFINIA_POSITION_BACKEND_TOKEN"
+token_header = "Authorization"

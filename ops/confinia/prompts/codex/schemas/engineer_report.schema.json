@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "engineer_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "request_key", "decision", "summary", "approval_scope_summary", "indicator_spec", "validation_contract", "files_to_touch", "implementation_plan", "backfill_plan", "validation_plan", "risk_checks", "operator_questions"],
+  "properties": {
+    "role": { "type": "string", "const": "quant_engineer" },
+    "request_key": { "type": "string", "minLength": 1 },
+    "decision": { "type": "string", "enum": ["plan", "defer", "reject"] },
+    "summary": { "type": "string", "minLength": 1 },
+    "approval_scope_summary": { "type": "string", "minLength": 1 },
+    "indicator_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner_role", "ownership_mode", "label_namespace", "feature_label", "target_repo", "cadence", "data_sources", "formula_markdown", "backfill_window"],
+      "properties": {
+        "owner_role": { "type": "string", "minLength": 1 },
+        "ownership_mode": { "type": "string", "minLength": 1 },
+        "label_namespace": { "type": "string", "minLength": 1 },
+        "feature_label": { "type": "string", "minLength": 1 },
+        "target_repo": { "type": "string", "minLength": 1 },
+        "cadence": { "type": "string", "minLength": 1 },
+        "data_sources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "formula_markdown": { "type": "string", "minLength": 1 },
+        "backfill_window": { "type": "string", "minLength": 1 }
+      }
+    },
+    "validation_contract": { "type": "array", "items": { "type": "string" } },
+    "files_to_touch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "why"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "implementation_plan": { "type": "array", "items": { "type": "string" } },
+    "backfill_plan": { "type": "array", "items": { "type": "string" } },
+    "validation_plan": { "type": "array", "items": { "type": "string" } },
+    "risk_checks": { "type": "array", "items": { "type": "string" } },
+    "operator_questions": { "type": "array", "items": { "type": "string" } }
+  }
+}

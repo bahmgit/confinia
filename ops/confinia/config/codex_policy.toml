@@ -1,0 +1,175 @@
+default_model = "gpt-5.4"
+fallback_models = ""
+default_reasoning_effort = "high"
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+web_search_enabled = true
+web_search_roles = "macro_scout,options_scout,external_research_desk,chief_strategist,quant_engineer,analysis_worker,frontier_explorer"
+js_repl_node_path = "node"
+
+prompt_max_research_program_chars = 28000
+prompt_max_role_program_chars = 12000
+prompt_max_task_program_chars = 14000
+prompt_max_mandate_chars = 12000
+prompt_max_artifact_access_chars = 4000
+prompt_max_case_dossier_chars = 12000
+prompt_max_research_packet_chars = 52000
+prompt_max_role_evidence_brief_chars = 22000
+prompt_max_editor_briefing_chars = 18000
+prompt_max_case_chief_briefing_chars = 22000
+prompt_max_desk_chief_briefing_chars = 26000
+prompt_max_memory_update_briefing_chars = 18000
+prompt_max_forum_context_chars = 28000
+prompt_max_memory_digest_chars = 16000
+prompt_max_trigger_report_chars = 4000
+prompt_max_research_job_summary_chars = 6000
+prompt_max_skeptic_chars = 18000
+prompt_max_chief_input_chars = 26000
+prompt_max_indicator_request_chars = 12000
+prompt_max_source_policy_chars = 6000
+prompt_max_analysis_request_chars = 16000
+prompt_max_analysis_result_chars = 22000
+
+max_parallel_roles = 4
+max_ranked_proposals = 5
+allow_no_trade = true
+allow_abstain = true
+research_required = true
+research_min_refs = 1
+research_min_unique_domains = 1
+research_primary_domains = "arxiv.org,openreview.net,aclanthology.org,proceedings.mlr.press,jmlr.org,doi.org,nber.org,ssrn.com,federalreserve.gov,stlouisfed.org,bea.gov,bls.gov,treasury.gov,bis.org,imf.org,ecb.europa.eu,bankofengland.co.uk,oecd.org,worldbank.org,cmegroup.com,cftc.gov,sec.gov"
+research_news_domains = "reuters.com,bloomberg.com,ft.com,wsj.com"
+
+role_timeout_sec = 900
+
+[role_overrides.regime_scout]
+reasoning_effort = "high"
+timeout_sec = 420
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_memory_digest_chars = 10000
+prompt_max_skeptic_chars = 12000
+prompt_max_analysis_result_chars = 16000
+
+[role_overrides.flow_scout]
+reasoning_effort = "high"
+timeout_sec = 420
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_memory_digest_chars = 10000
+prompt_max_skeptic_chars = 12000
+prompt_max_analysis_result_chars = 16000
+
+[role_overrides.options_scout]
+reasoning_effort = "high"
+timeout_sec = 420
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_memory_digest_chars = 10000
+prompt_max_skeptic_chars = 12000
+prompt_max_analysis_result_chars = 16000
+
+[role_overrides.macro_scout]
+reasoning_effort = "high"
+timeout_sec = 420
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_memory_digest_chars = 10000
+prompt_max_skeptic_chars = 12000
+prompt_max_analysis_result_chars = 16000
+
+[role_overrides.portfolio_scout]
+reasoning_effort = "high"
+timeout_sec = 420
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_memory_digest_chars = 10000
+prompt_max_skeptic_chars = 12000
+prompt_max_analysis_result_chars = 16000
+
+[role_overrides.external_research_desk]
+reasoning_effort = "high"
+timeout_sec = 1500
+prompt_max_research_packet_chars = 46000
+prompt_max_role_evidence_brief_chars = 22000
+prompt_max_forum_context_chars = 20000
+prompt_max_memory_digest_chars = 12000
+prompt_max_skeptic_chars = 14000
+prompt_max_analysis_result_chars = 18000
+
+[role_overrides.research_editor]
+reasoning_effort = "high"
+sandbox_mode = "read-only"
+timeout_sec = 900
+prompt_max_case_dossier_chars = 9000
+prompt_max_research_packet_chars = 32000
+prompt_max_editor_briefing_chars = 18000
+prompt_max_forum_context_chars = 12000
+prompt_max_memory_digest_chars = 12000
+prompt_max_research_job_summary_chars = 4000
+prompt_max_skeptic_chars = 14000
+prompt_max_analysis_result_chars = 18000
+prompt_max_chief_input_chars = 14000
+
+[role_overrides.research_skeptic]
+reasoning_effort = "high"
+sandbox_mode = "read-only"
+timeout_sec = 420
+prompt_max_case_dossier_chars = 8000
+prompt_max_research_packet_chars = 32000
+prompt_max_role_evidence_brief_chars = 22000
+prompt_max_forum_context_chars = 12000
+prompt_max_memory_digest_chars = 12000
+prompt_max_research_job_summary_chars = 3000
+prompt_max_analysis_result_chars = 20000
+
+[role_overrides.chief_strategist]
+reasoning_effort = "high"
+timeout_sec = 900
+prompt_max_case_dossier_chars = 10000
+prompt_max_research_packet_chars = 30000
+prompt_max_case_chief_briefing_chars = 22000
+prompt_max_desk_chief_briefing_chars = 26000
+prompt_max_forum_context_chars = 12000
+prompt_max_research_job_summary_chars = 4000
+prompt_max_skeptic_chars = 14000
+prompt_max_chief_input_chars = 14000
+
+[role_overrides.memory_curator]
+reasoning_effort = "high"
+timeout_sec = 300
+prompt_max_research_packet_chars = 14000
+prompt_max_memory_update_briefing_chars = 18000
+prompt_max_forum_context_chars = 8000
+prompt_max_chief_input_chars = 8000
+
+[role_overrides.quant_engineer]
+reasoning_effort = "high"
+timeout_sec = 900
+prompt_max_research_packet_chars = 22000
+prompt_max_forum_context_chars = 10000
+prompt_max_indicator_request_chars = 10000
+
+[role_overrides.analysis_worker]
+reasoning_effort = "high"
+sandbox_mode = "workspace-write"
+timeout_sec = 1800
+prompt_max_research_packet_chars = 36000
+prompt_max_forum_context_chars = 16000
+prompt_max_memory_digest_chars = 8000
+prompt_max_analysis_request_chars = 16000
+prompt_max_analysis_result_chars = 22000
+
+[role_overrides.frontier_explorer]
+reasoning_effort = "high"
+timeout_sec = 1800
+prompt_max_research_packet_chars = 40000
+prompt_max_forum_context_chars = 20000
+prompt_max_memory_digest_chars = 12000
+prompt_max_chief_input_chars = 24000
+prompt_max_analysis_result_chars = 20000

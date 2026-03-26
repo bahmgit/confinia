@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "chief_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "brief_date_utc",
+    "cycle_decision",
+    "objective_answered",
+    "completion_state",
+    "uncertainty_delta",
+    "residual_uncertainty",
+    "executive_summary",
+    "provisional_truth_summary",
+    "scarcity_explanation",
+    "forum_highlights",
+    "ranked_proposals",
+    "adjudications",
+    "forecast_contracts",
+    "role_assessments",
+    "process_findings",
+    "monitoring_board",
+    "open_questions",
+    "operator_questions",
+    "recommended_sleep_seconds",
+    "indicator_requests"
+  ],
+  "properties": {
+    "role": { "type": "string", "const": "chief_strategist" },
+    "brief_date_utc": { "type": "string", "minLength": 1 },
+    "cycle_decision": { "type": "string", "enum": ["escalate", "monitor", "sleep"] },
+    "objective_answered": { "type": "boolean" },
+    "completion_state": { "type": "string", "enum": ["completed", "waiting_research", "waiting_operator", "blocked"] },
+    "uncertainty_delta": { "type": "string", "enum": ["resolved", "narrowed", "unchanged", "expanded"] },
+    "residual_uncertainty": { "type": "string", "minLength": 1 },
+    "executive_summary": { "type": "string", "minLength": 1 },
+    "provisional_truth_summary": { "type": "string", "minLength": 1 },
+    "scarcity_explanation": { "type": "string", "minLength": 1 },
+    "forum_highlights": { "type": "array", "items": { "type": "string" } },
+    "ranked_proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "action", "venue", "expression", "thesis", "why_now", "trigger", "invalidation", "position_interaction", "max_loss_expression", "confidence", "novelty_score", "numeric_evidence_state", "numeric_evidence_summary", "missing_context_warnings"],
+        "properties": {
+          "hypothesis_key": { "type": "string", "minLength": 1 },
+          "action": { "type": "string", "enum": ["buy", "sell", "structure", "hedge", "reduce", "close", "roll", "monitor", "no_trade"] },
+          "venue": { "type": "string", "enum": ["primary_perp", "primary_options", "cross_venue", "none"] },
+          "expression": { "type": "string", "minLength": 1 },
+          "thesis": { "type": "string", "minLength": 1 },
+          "why_now": { "type": "string", "minLength": 1 },
+          "trigger": { "type": "string", "minLength": 1 },
+          "invalidation": { "type": "string", "minLength": 1 },
+          "position_interaction": { "type": "string", "minLength": 1 },
+          "max_loss_expression": { "type": "string", "minLength": 1 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "novelty_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "numeric_evidence_state": { "type": "string", "enum": ["supports", "mixed", "challenges", "insufficient"] },
+          "numeric_evidence_summary": { "type": "string", "minLength": 1 },
+          "missing_context_warnings": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "adjudications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "disposition", "provisional_truth", "strongest_dissent", "adjudication_confidence", "settlement_horizon", "settlement_deadline_utc", "settlement_criteria", "abstention_rationale", "quantitative_evidence_state", "quantitative_evidence_summary", "support_summary", "dissent_summary"],
+        "properties": {
+          "hypothesis_key": { "type": "string", "minLength": 1 },
+          "disposition": { "type": "string", "enum": ["escalate", "monitor", "sleep", "reject", "no_trade", "reduce", "close"] },
+          "provisional_truth": { "type": "string", "minLength": 1 },
+          "strongest_dissent": { "type": "string", "minLength": 1 },
+          "adjudication_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "settlement_horizon": { "type": "string", "enum": ["intraday", "event_window", "session", "multi_day", "multi_week", "unsettled"] },
+          "settlement_deadline_utc": { "type": ["string", "null"] },
+          "settlement_criteria": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "abstention_rationale": { "type": "string", "minLength": 1 },
+          "quantitative_evidence_state": { "type": "string", "enum": ["supports", "mixed", "challenges", "insufficient"] },
+          "quantitative_evidence_summary": { "type": "string", "minLength": 1 },
+          "support_summary": { "type": "array", "items": { "type": "string" } },
+          "dissent_summary": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "forecast_contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "owner_role", "contract_kind", "question", "prediction", "settlement_basis", "settlement_deadline_utc", "confidence", "linked_criteria", "settlement_rules"],
+        "properties": {
+          "hypothesis_key": { "type": ["string", "null"] },
+          "owner_role": { "type": "string", "minLength": 1 },
+          "contract_kind": { "type": "string", "minLength": 1 },
+          "question": { "type": "string", "minLength": 1 },
+          "prediction": { "type": "string", "minLength": 1 },
+          "settlement_basis": { "type": "string", "minLength": 1 },
+          "settlement_deadline_utc": { "type": ["string", "null"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "linked_criteria": { "type": "array", "items": { "type": "string" } },
+          "settlement_rules": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rule_kind", "subject_scope", "operator"],
+              "properties": {
+                "rule_kind": { "type": "string", "enum": ["proposal_outcome", "proposal_presence", "research_job", "event_log", "price_threshold"] },
+                "subject_scope": { "type": "string", "enum": ["run", "case", "hypothesis"] },
+                "subject_ref": { "type": ["string", "null"] },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "signed_return_gte",
+                    "signed_return_lte",
+                    "hit_is_true",
+                    "hit_is_false",
+                    "count_gte",
+                    "count_lte",
+                    "close_gte",
+                    "close_lte",
+                    "high_gte",
+                    "low_lte"
+                  ]
+                },
+                "threshold": { "type": ["number", "null"] },
+                "min_confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                "horizon_hours": { "type": ["integer", "null"], "minimum": 0 },
+                "deadline_utc": { "type": ["string", "null"] },
+                "metric": { "type": ["string", "null"], "enum": ["completed", "failed", "cancelled", "running", "queued", "total", null] },
+                "job_kind": { "type": ["string", "null"] },
+                "event_type": { "type": ["string", "null"] },
+                "severity": { "type": ["string", "null"] },
+                "source": { "type": ["string", "null"] },
+                "market": { "type": ["string", "null"] },
+                "symbol": { "type": ["string", "null"] },
+                "interval": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "role_assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject_role", "contribution_class", "provisional_credit", "rationale"],
+        "properties": {
+          "subject_role": { "type": "string", "minLength": 1 },
+          "contribution_class": { "type": "string", "enum": ["discovery", "skepticism", "adjudication", "abstention", "process_research"] },
+          "provisional_credit": { "type": "number", "minimum": 0, "maximum": 1 },
+          "rationale": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "process_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "finding", "evidence", "recommended_action", "publication_candidate"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "finding": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "array", "items": { "type": "string" } },
+          "recommended_action": { "type": "string", "enum": ["keep", "tighten", "relax", "monitor", "investigate", "publish_internal", "publish_external"] },
+          "publication_candidate": { "type": "boolean" }
+        }
+      }
+    },
+    "monitoring_board": { "type": "array", "items": { "type": "string" } },
+    "open_questions": { "type": "array", "items": { "type": "string" } },
+    "operator_questions": { "type": "array", "items": { "type": "string" } },
+    "recommended_sleep_seconds": { "type": "integer", "minimum": 1 },
+    "indicator_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "objective", "hypothesis_key", "label_namespace", "target_repo", "scope_markdown", "data_sources", "proposed_formula", "backfill_window", "validation_notes", "validation_contract", "priority"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "objective": { "type": "string", "minLength": 1 },
+          "hypothesis_key": { "type": ["string", "null"] },
+          "label_namespace": { "type": "string", "minLength": 1 },
+          "target_repo": { "type": "string", "minLength": 1 },
+          "scope_markdown": { "type": "string", "minLength": 1 },
+          "data_sources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "proposed_formula": { "type": ["string", "null"] },
+          "backfill_window": { "type": ["string", "null"] },
+          "validation_notes": { "type": ["string", "null"] },
+          "validation_contract": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 5 }
+        }
+      }
+    }
+  }
+}

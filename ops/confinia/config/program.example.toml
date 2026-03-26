@@ -1,0 +1,439 @@
+[program]
+name = "confinia"
+owner = "research_desk"
+mode = "mandate_runtime"
+timezone = "UTC"
+strict_bundle_hash = true
+archive_all_artifacts = true
+
+[runtime]
+root_dir = "."
+artifact_root = "var/confinia"
+state_db_path = "var/confinia/state/confinia.sqlite"
+health_path = "var/health/hl_confinia_health.json"
+health_heartbeat_sec = 30
+process_lease_dir = "var/confinia/process_leases"
+unbounded_live_roles = []
+
+[operator]
+directive_path = "var/confinia/operator/research_directive.md"
+
+[data]
+symbol = "PRIMARY"
+base_quote = "USD"
+venue_scope = ["primary_perp", "primary_options", "cross_venue"]
+dashboard_lookback_hours = 72
+
+[research_packet]
+include_market_regime_pack = true
+include_flow_microstructure_pack = true
+include_indicator_pack = true
+include_options_surface_pack = true
+include_macro_pack = true
+include_alpha_lab_pack = true
+include_position_awareness_pack = true
+include_memory_pack = true
+required_trade_windows = ["5m", "1h", "4h"]
+directional_confirmation_windows = ["5m", "1h"]
+required_consecutive_admissible_packets = 2
+max_trade_end_lag_ms = 120000
+max_orderbook_age_ms = 120000
+max_indicator_age_ms = 120000
+max_confirmation_gap_ms = 3600000
+min_trade_return_samples = 1
+
+[forum]
+max_context_posts = 64
+max_rounds = 2
+require_scarce_escalation = true
+
+[dialogue]
+max_follow_up_roles_per_round = 2
+cross_context_case_min_material_events = 2
+
+[memory]
+max_active_hypotheses = 12
+max_memory_notes = 16
+max_docket_items = 12
+
+[supervisor]
+scheduler_probe_sec = 60
+idle_sleep_sec = 3600
+active_sleep_sec = 1800
+review_sleep_sec = 900
+journal_max_pending_events = 64
+wake_price_change_bps = 35.0
+wake_atm_iv_change = 1.0
+wake_skew_change = 0.5
+wake_spread_change_bps = 0.75
+failure_backoff_sec = 180
+failure_backoff_multiplier = 2
+failure_backoff_max_sec = 1800
+
+[artifacts]
+chart_bucket_minutes = 15
+render_dashboard_html = true
+render_notebooks = true
+render_dossiers = true
+
+[output]
+max_ranked_proposals = 5
+allow_no_trade = true
+
+[agent_roster]
+enable_regime_scout = true
+enable_flow_scout = true
+enable_options_scout = true
+enable_macro_scout = true
+enable_portfolio_scout = true
+enable_external_research_desk = true
+enable_research_skeptic = true
+enable_chief_strategist = true
+enable_memory_curator = true
+enable_quant_engineer = true
+
+[positions]
+require_all_enabled_sources = false
+require_decision_safe = true
+
+[quant_engineering]
+enabled = true
+auto_run_approved = true
+approval_required = true
+max_open_requests = 12
+owner_role = "quant_engineer"
+ownership_mode = "agent_owned"
+default_target_repo = "/abs/path/to/target-repo"
+default_label_namespace = "agent"
+allowed_target_repos = ["/abs/path/to/target-repo"]
+allowed_namespace_roots = ["agent"]
+require_owned_namespace = true
+max_backfill_days = 30
+default_validation_checks = ["replay_consistency", "backfill_sanity", "distribution_sanity"]
+
+[publishing]
+site_dir = "site"
+max_runs = 20
+max_hypotheses = 24
+max_posts = 48
+max_notes = 24
+max_docket = 24
+max_events = 32
+max_indicator_requests = 24
+max_process_reports = 12
+max_process_publications = 12
+max_frontier_reports = 12
+max_frontier_publications = 12
+max_forecast_contracts = 24
+max_proposals = 24
+max_audit_packs = 12
+max_analysis_reports = 12
+
+[website_export]
+enabled = false
+root = "site/public"
+base_url = "https://example.com"
+max_articles = 32
+
+[analysis]
+enabled = true
+auto_run = true
+max_requests_per_case = 3
+max_parallel_requests = 2
+workspace_subdir = "analysis"
+allow_workspace_write = true
+
+[research_jobs]
+enabled = true
+poll_sec = 20
+heartbeat_sec = 15
+disable_timeouts = true
+queue_external_research = true
+queue_analysis = true
+queue_lab_research = true
+job_subdir = "research_jobs"
+max_case_jobs = 16
+max_lab_research_jobs = 6
+alpha_lab_executable = "alpha-lab/.runtime/venv/bin/alpha-lab"
+alpha_lab_config_path = "alpha-lab/config/alpha_lab.toml"
+alpha_lab_runtime_root = "alpha-lab/.runtime/service_runtime"
+alpha_lab_venv_dir = "alpha-lab/.runtime/venv"
+fallback_max_runtime_seconds = 1800
+health_path = "var/health/hl_confinia_research_jobs_health.json"
+
+[proposal_evaluation]
+enabled = true
+price_source = "primary_spot"
+price_market = "spot"
+price_symbol = "PRIMARY-USD"
+price_interval = "1h"
+horizons_hours = [4, 24, 72, 168]
+confidence_buckets = [0.35, 0.5, 0.65, 0.8]
+max_open_proposals = 256
+
+[frontier]
+enabled = true
+poll_sec = 60
+run_id_prefix = "frontier"
+trigger_classifications = ["wake"]
+max_recent_reports = 12
+max_recent_publications = 12
+health_path = "var/health/hl_confinia_frontier_health.json"
+
+[notifier]
+enabled = false
+poll_sec = 45
+state_path = "var/confinia/notifier/state.json"
+health_path = "var/health/hl_confinia_notifier_health.json"
+secret_env_path = "env/notifier.env"
+telegram_timeout_sec = 10
+data_sources_path = "ops/confinia/config/data_sources.toml"
+alpha_lab_promotion_notify = true
+event_types = [
+  "operator_review_required",
+  "operator_ping",
+  "action_proposed",
+  "cycle_failed",
+  "guardian_restart_failed",
+]
+
+[guardian]
+enabled = true
+poll_sec = 60
+restart_cooldown_sec = 900
+failures_before_restart = 2
+state_path = "var/confinia/guardian/state.json"
+health_path = "var/health/hl_confinia_guardian_health.json"
+service_label_prefix = "ai.confinia"
+
+[[guardian.services]]
+name = "confinia"
+mode = "file_json"
+health_path = "var/health/hl_confinia_health.json"
+stale_ms = 180000
+allow_restart = true
+launchd_label = "ai.confinia.desk"
+
+[[guardian.services]]
+name = "confinia_research_jobs"
+mode = "file_json"
+health_path = "var/health/hl_confinia_research_jobs_health.json"
+stale_ms = 180000
+allow_restart = true
+launchd_label = "ai.confinia.research_jobs"
+
+[[guardian.services]]
+name = "alpha_lab"
+mode = "file_json"
+health_path = "alpha-lab/var/control_plane/hl_alpha_lab_health.json"
+stale_ms = 900000
+allow_restart = true
+launchd_label = "ai.confinia.alpha_lab"
+
+[cases]
+max_open_cases = 24
+max_cases_per_run = 3
+max_case_budget = 6
+max_cross_context_cases_per_run = 1
+max_hypothesis_cases_per_run = 1
+max_event_cases_per_run = 1
+max_domain_cases_per_run = 1
+max_review_queue_cases_per_run = 1
+max_review_cases_per_run = 3
+max_case_posts = 24
+max_case_events = 16
+max_case_hypotheses = 8
+max_case_context_nodes = 24
+default_sleep_seconds = 1800
+auto_close_idle_hours = 48
+route_active_hypotheses = true
+route_non_due_active_hypotheses = false
+route_domain_cases = true
+
+[cases.case_costs]
+cross_context_research = 3
+hypothesis_followup = 2
+review_queue = 1
+packet_freshness = 1
+
+[cases.role_routes]
+event_review = ["regime_scout", "portfolio_scout"]
+market_regime = ["regime_scout", "portfolio_scout"]
+options_surface = ["portfolio_scout"]
+macro_regime = ["portfolio_scout"]
+portfolio_interaction = ["portfolio_scout"]
+hypothesis_followup = ["regime_scout", "portfolio_scout"]
+review_queue = ["portfolio_scout"]
+cross_context_research = ["regime_scout", "portfolio_scout"]
+packet_freshness = ["portfolio_scout"]
+
+[cases.review_role_routes]
+event_review = ["regime_scout", "portfolio_scout"]
+market_regime = ["regime_scout", "portfolio_scout"]
+options_surface = ["portfolio_scout"]
+macro_regime = ["portfolio_scout"]
+portfolio_interaction = ["portfolio_scout"]
+hypothesis_followup = ["regime_scout", "portfolio_scout"]
+review_queue = ["portfolio_scout"]
+cross_context_research = ["regime_scout", "portfolio_scout"]
+packet_freshness = ["portfolio_scout"]
+
+[cases.specialist_activation]
+flow_source_events = ["price_move", "flow_regime_change", "event_trigger", "event_setup", "event_state_change"]
+flow_trigger_states = ["setup", "trigger"]
+options_source_events = ["options_iv_move", "options_surface_change"]
+macro_source_events = ["macro_update"]
+macro_regime_statuses = ["stressed", "risk_off", "fragile"]
+external_case_kinds = ["cross_context_research", "macro_regime", "options_surface"]
+external_source_events = ["macro_update", "options_surface_change", "options_iv_move"]
+external_min_priority = 4
+review_disable_external = true
+
+[deployment]
+max_active_sleeves = 8
+max_watchlist_rows = 8
+defensive_skew_abs_threshold = 0.03
+approval_required_for_active = true
+book_watch_statuses = ["approved", "shadow_active", "paper_risk", "active"]
+book_active_statuses = ["shadow_active", "paper_risk", "active"]
+book_blocked_statuses = ["retired"]
+
+[deployment.book_status_factors]
+approved = 0.0
+shadow_active = 1.0
+paper_risk = 1.05
+active = 1.10
+retired = 0.0
+
+[deployment.attention_state_factors]
+promoted = 1.0
+challenger = 0.7
+shadow = 0.35
+research = 0.15
+retired = 0.0
+
+[deployment.trigger_factors]
+trigger = 1.0
+setup = 0.75
+monitor = 0.35
+
+[deployment.significance_band_factors]
+high = 1.0
+medium = 0.7
+monitor = 0.4
+
+[deployment.regime_thresholds]
+stressed_vol = 0.55
+stressed_macro = -0.45
+supportive_flow = 0.30
+supportive_macro = 0.15
+supportive_max_vol = 0.35
+fragile_options = 0.45
+fragile_macro = 0.0
+
+[deployment.alignment]
+promotion_promoted = 1.10
+promotion_challenger = 1.0
+promotion_other = 0.75
+drift_degrading = 0.8
+drift_broken = 0.25
+stressed_long = 0.45
+stressed_short = 0.75
+supportive_long = 1.05
+supportive_other = 0.75
+fragile = 0.85
+reduced_delta_regime_bonus = 1.05
+hedged_regime_bonus = 1.10
+
+[deployment.judge_alignment]
+judge_prior_weight = 0.10
+history_weight = 0.08
+controller_weight = 0.05
+minimum = 0.60
+maximum = 1.25
+
+[deployment.sequence_state_blend]
+enabled = true
+minimum_confidence = 0.35
+flow_weight = 0.25
+vol_weight = 0.25
+options_weight = 0.25
+macro_weight = 0.20
+range_stress_weight = 0.20
+
+[context_files]
+enabled = true
+names = ["CONFINIA.md", "AGENTS.md"]
+max_parent_hops = 6
+max_chars_per_file = 8000
+max_files = 8
+scan_for_injection = true
+block_on_injection = true
+
+[domain]
+asset_label = "PRIMARY"
+asset_code = "PRIMARY"
+price_symbol = "PRIMARY-USD"
+asset_scope = "primary_asset"
+perp_label = "primary_perp"
+options_label = "primary_options"
+put_structure_label = "primary_put_structure"
+call_structure_label = "primary_call_structure"
+macro_thesis_kind = "macro_context_thesis"
+exchange_id = "primary"
+position_backend_label = "Position Backend"
+
+[agent_runtime]
+default_backend = "codex"
+default_profile = "openai_auth"
+
+[agent_runtime.control]
+host = "127.0.0.1"
+port = 8765
+open_browser = true
+
+[agent_runtime.profiles.openai_auth]
+backend = "codex"
+provider_mode = "openai_auth"
+codex_bin = "codex"
+
+[agent_runtime.profiles.local_ollama]
+backend = "codex"
+provider_mode = "oss"
+codex_bin = "codex"
+oss_provider = "ollama"
+base_url = "http://127.0.0.1:11434"
+health_url = "http://127.0.0.1:11434/api/tags"
+model = "qwen3-coder"
+
+[prompting]
+policy_path = "ops/confinia/config/codex_policy.toml"
+constitution_path = "ops/confinia/prompts/constitution.md"
+default_mandate_program_path = "ops/confinia/programs/decision_review/program.md"
+research_program_path = "ops/confinia/prompts/research_program.md"
+operator_directive_prompt_path = "ops/confinia/prompts/operator/research_directive.md"
+system_prompt_path = "ops/confinia/prompts/codex/system/research_desk.md"
+regime_scout_prompt_path = "ops/confinia/prompts/codex/roles/regime_scout.md"
+flow_scout_prompt_path = "ops/confinia/prompts/codex/roles/flow_scout.md"
+options_scout_prompt_path = "ops/confinia/prompts/codex/roles/options_scout.md"
+macro_scout_prompt_path = "ops/confinia/prompts/codex/roles/macro_scout.md"
+portfolio_scout_prompt_path = "ops/confinia/prompts/codex/roles/portfolio_scout.md"
+external_research_desk_prompt_path = "ops/confinia/prompts/codex/roles/external_research_desk.md"
+research_editor_prompt_path = "ops/confinia/prompts/codex/roles/research_editor.md"
+research_skeptic_prompt_path = "ops/confinia/prompts/codex/roles/research_skeptic.md"
+chief_strategist_prompt_path = "ops/confinia/prompts/codex/roles/chief_strategist.md"
+memory_curator_prompt_path = "ops/confinia/prompts/codex/roles/memory_curator.md"
+memory_curator_program_path = "ops/confinia/prompts/programs/memory_curator_program.md"
+quant_engineer_prompt_path = "ops/confinia/prompts/codex/roles/quant_engineer.md"
+analysis_worker_prompt_path = "ops/confinia/prompts/codex/roles/analysis_worker.md"
+analysis_worker_program_path = "ops/confinia/prompts/programs/analysis_worker_program.md"
+frontier_explorer_prompt_path = "ops/confinia/prompts/codex/roles/frontier_explorer.md"
+expert_schema_path = "ops/confinia/prompts/codex/schemas/scout_report.schema.json"
+research_editor_schema_path = "ops/confinia/prompts/codex/schemas/research_editor.schema.json"
+skeptic_schema_path = "ops/confinia/prompts/codex/schemas/skeptic_report.schema.json"
+chief_schema_path = "ops/confinia/prompts/codex/schemas/chief_report.schema.json"
+memory_schema_path = "ops/confinia/prompts/codex/schemas/memory_update.schema.json"
+engineer_schema_path = "ops/confinia/prompts/codex/schemas/engineer_report.schema.json"
+analysis_schema_path = "ops/confinia/prompts/codex/schemas/analysis_report.schema.json"
+frontier_schema_path = "ops/confinia/prompts/codex/schemas/frontier_report.schema.json"
+operator_directive_chars = 6000

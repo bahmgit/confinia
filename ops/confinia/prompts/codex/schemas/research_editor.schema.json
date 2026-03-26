@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "research_editor_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "summary",
+    "synthesis",
+    "key_themes",
+    "debate_state",
+    "continue_dialogue",
+    "selected_follow_up_roles",
+    "follow_up_questions",
+    "monitoring_board",
+    "proposal_readiness",
+    "quantitative_evidence_state",
+    "quantitative_evidence_summary",
+    "publication_candidate",
+    "operator_ping"
+  ],
+  "properties": {
+    "role": { "type": "string", "const": "research_editor" },
+    "summary": { "type": "string", "minLength": 1 },
+    "synthesis": { "type": "string", "minLength": 1 },
+    "key_themes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "debate_state": {
+      "type": "string",
+      "enum": ["open", "converging", "blocked", "actionable"]
+    },
+    "continue_dialogue": { "type": "boolean" },
+    "selected_follow_up_roles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "regime_scout",
+          "flow_scout",
+          "options_scout",
+          "macro_scout",
+          "portfolio_scout",
+          "external_research_desk"
+        ]
+      }
+    },
+    "follow_up_questions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "monitoring_board": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "proposal_readiness": {
+      "type": "string",
+      "enum": ["not_ready", "monitor_only", "action_candidate"]
+    },
+    "quantitative_evidence_state": {
+      "type": "string",
+      "enum": ["supports", "mixed", "challenges", "insufficient"]
+    },
+    "quantitative_evidence_summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "publication_candidate": { "type": "boolean" },
+    "operator_ping": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["severity", "title", "message", "why_operator_should_know"],
+      "properties": {
+        "severity": { "type": "string", "enum": ["normal", "elevated", "critical"] },
+        "title": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "why_operator_should_know": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

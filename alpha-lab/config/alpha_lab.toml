@@ -1,0 +1,183 @@
+[runtime]
+runtime_root = "${ALPHA_LAB_RUNTIME_ROOT}"
+db_statement_timeout_ms = 60000
+trade_bar_statement_timeout_ms = 240000
+sqlite_busy_timeout_ms = 15000
+sqlite_journal_mode = "WAL"
+sqlite_synchronous = "NORMAL"
+sqlite_auto_vacuum = "INCREMENTAL"
+sqlite_incremental_vacuum_pages = 4096
+
+[output]
+health_path = "${ALPHA_LAB_RUNTIME_ROOT}/health/hl_alpha_lab_health.json"
+max_snapshot_age_ms = 900000
+max_live_registry_rows = 16
+retain_artifact_runs = 288
+retain_state_runs = 12
+retain_research_runs = 48
+prune_buffer_runs = 4
+persist_raw_events_modes = ["backfill", "live"]
+persist_raw_evaluations_modes = ["backfill", "live"]
+publish_max_candidates = 48
+publish_max_attention = 24
+publish_max_focus = 12
+publish_max_sleeves = 64
+
+[polling]
+poll_sec = 300
+
+[data]
+market_core_dsn = "${CONFINIA_MARKET_CORE_DSN}"
+market_indicator_dsn = "${CONFINIA_MARKET_INDICATOR_DSN}"
+macro_dsn = "${CONFINIA_MACRO_DSN}"
+options_dsn = "${CONFINIA_OPTIONS_DSN}"
+exchange = "position_backend"
+symbol = "PRIMARY-USD"
+macro_series_source = "fred"
+options_surface_metrics_relation = "options_surface_metrics"
+
+[domain]
+asset_label = "PRIMARY"
+asset_code = "PRIMARY"
+asset_scope = "primary_asset"
+perp_label = "primary_perp"
+options_label = "primary_options"
+put_structure_label = "primary_put_structure"
+call_structure_label = "primary_call_structure"
+
+[event_bars]
+lookback_hours = 720
+bar_ms = 60000
+
+[features]
+context_feature_blocks = [
+  "micro",
+  "realized_vol",
+  "return_zscore",
+  "spread_stats",
+  "ofi",
+  "queue_imbalance",
+  "base_imbalance",
+]
+macro_series_ids = [
+  "DGS10",
+  "T10Y2Y",
+  "DTWEXBGS",
+  "VIXCLS",
+  "NFCI",
+  "BAMLH0A0HYM2",
+]
+
+[policy]
+stop_distances_pct = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0]
+holding_hours = [2, 6, 12, 24]
+min_events_per_family = 12
+min_ready_families = 3
+min_ready_events = 48
+min_expectancy_bps = 5.0
+max_registry_distance_bps = 150.0
+wake_distance_bps = 35.0
+trigger_zone_bps = 8.0
+recent_window_events = 24
+high_significance_threshold = 0.65
+medium_significance_threshold = 0.4
+
+[evaluation]
+drift_penalty_ratio = 0.75
+recent_weight = 0.55
+sample_scale = 64.0
+challenger_min_events = 12
+promoted_min_events = 24
+challenger_significance_threshold = 0.4
+promoted_significance_threshold = 0.75
+search_budget_trial_threshold = 250
+parallel_family_workers = 4
+parallel_batch_factor = 3
+parallel_min_family_count = 12
+parallel_scoring_timeout_sec = 900
+
+[predicate_search]
+max_numeric_fields = 32
+max_pairwise_numeric_fields = 8
+max_categorical_fields = 8
+max_categorical_values = 6
+max_clause_depth = 3
+beam_width = 10
+max_expansions_per_depth = 48
+max_single_predicates_per_base = 16
+max_pairwise_predicates_per_base = 24
+max_candidates_per_base = 16
+min_events_per_predicate = 6
+min_support_ratio = 0.12
+min_edge_lift_bps = 2.0
+min_pairwise_lift_bps = 3.0
+max_rejected_candidates = 12
+
+[search_controller]
+progressive_widening_base_children = 6
+progressive_widening_growth = 2.5
+max_children_per_parent = 18
+family_prior_weight = 0.65
+judge_weight = 0.28
+history_weight = 0.34
+exploration_weight = 0.24
+judge_min_observations = 3
+judge_max_candidate_rows = 1024
+crowded_child_scale = 0.55
+crowded_expansion_scale = 0.70
+crowded_support_ratio_bump = 0.04
+crowded_min_lift_bps_bump = 1.0
+crowded_seed_penalty = 0.12
+
+[research_charter]
+title = "Continuous Event-Conditioned Strategy Research"
+objective = "Continuously discover, test, keep, discard, promote, and retire event-conditioned strategy sleeves over the configured market, derivatives, macro, and contextual state."
+event_universe = "Configured event anchors define the event universe; conditional predicates, expression choices, and risk logic define the strategies."
+mutable_surface = ["predicate_program", "execution_program", "verification_program", "stop_distance_pct", "holding_hours", "instrument_expression", "hedge_overlay"]
+truth_arbiter = "deterministic_replay"
+simplicity_bias = "Prefer simpler sleeves when empirical quality is comparable."
+keep_rule = "Keep only candidates that improve empirical quality enough to survive promotion and drift rules."
+discard_rule = "Discard rejected or dominated branches; preserve them only as institutional memory."
+memory_rule = "Every promotion, retirement, ablation, and rejected branch should compound lab memory."
+
+[experiment]
+default_indicator_limit = 16
+default_stop_grid = [0.5, 1.0, 2.0, 3.0]
+default_holding_hours = [2, 6, 12, 24]
+default_min_improvement_fraction = 0.05
+
+[study]
+enabled = true
+archive_root = "${ALPHA_LAB_RUNTIME_ROOT}/study_archive"
+top_promoted_sleeves = 24
+top_challenger_sleeves = 24
+top_attention_rows = 16
+top_rejected_candidates = 16
+top_ablation_rows = 16
+
+[sequence_model]
+enabled = true
+model_path = "${ALPHA_LAB_RUNTIME_ROOT}/models/sequence_state_model.json"
+context_bars = 64
+hidden_size = 16
+max_training_samples = 4096
+sample_step_bars = 5
+epochs = 36
+learning_rate = 0.03
+weight_decay = 0.0001
+batch_size = 64
+validation_fraction = 0.2
+gradient_clip_norm = 5.0
+seed = 7
+excluded_input_columns = ["close_px"]
+
+[sequence_model.targets]
+seq_future_flow_context_score_horizon_bars = 30
+seq_future_vol_stress_score_horizon_bars = 60
+seq_future_options_context_score_horizon_bars = 120
+seq_future_macro_context_score_horizon_bars = 240
+seq_future_range_context_score_horizon_bars = 60
+seq_future_range_context_score_scale_bps = 35.0
+
+[sequence_model.inference]
+confidence_soft_cap = 3.0

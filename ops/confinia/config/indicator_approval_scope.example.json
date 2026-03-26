@@ -1,0 +1,32 @@
+{
+  "owner_role": "quant_engineer",
+  "ownership_mode": "agent_owned",
+  "label_namespace_prefix": "agent",
+  "target_repo": "/abs/path/to/target-repo",
+  "max_backfill_days": 30,
+  "primary_only": true,
+  "allowed_data_sources": [
+    "market_core",
+    "market_indicator",
+    "macro",
+    "options",
+    "position_backend"
+  ],
+  "required_validation_checks": [
+    "replay_consistency",
+    "backfill_sanity",
+    "distribution_sanity"
+  ],
+  "allowed_tables": [
+    "trades",
+    "orderbook_snapshots",
+    "indicator_levels",
+    "indicator_state"
+  ],
+  "forbidden_changes": [
+    "schema rewrite",
+    "historical relabeling without explicit backfill note",
+    "non-primary instruments"
+  ],
+  "notes": "approval for planning and later implementation only"
+}

@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "expert_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "summary", "observations", "candidate_hypotheses", "replies", "votes", "watch_items", "indicator_requests", "analysis_requests"],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": ["regime_scout", "flow_scout", "options_scout", "macro_scout", "portfolio_scout", "external_research_desk"]
+    },
+    "summary": { "type": "string", "minLength": 1 },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body_markdown", "confidence", "novelty", "urgency", "cited_sources", "questions"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "novelty": { "type": "number", "minimum": 0, "maximum": 1 },
+          "urgency": { "type": "number", "minimum": 0, "maximum": 1 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" },
+          "questions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "candidate_hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "thesis", "venue_scope", "expression_preferences", "why_now", "supporting_evidence", "counter_evidence", "follow_up_questions", "confidence", "novelty", "urgency", "should_escalate_now", "next_review_at_utc", "cited_sources"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "thesis": { "type": "string", "minLength": 1 },
+          "venue_scope": { "type": "array", "items": { "type": "string", "enum": ["primary_perp", "primary_options", "cross_venue", "none"] } },
+          "expression_preferences": { "type": "array", "items": { "type": "string" } },
+          "why_now": { "type": "string", "minLength": 1 },
+          "supporting_evidence": { "type": "array", "items": { "type": "string" } },
+          "counter_evidence": { "type": "array", "items": { "type": "string" } },
+          "follow_up_questions": { "type": "array", "items": { "type": "string" } },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "novelty": { "type": "number", "minimum": 0, "maximum": 1 },
+          "urgency": { "type": "number", "minimum": 0, "maximum": 1 },
+          "should_escalate_now": { "type": "boolean" },
+          "next_review_at_utc": { "type": ["string", "null"] },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" }
+        }
+      }
+    },
+    "replies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "stance", "title", "body_markdown", "confidence", "novelty", "urgency", "cited_sources", "questions"],
+        "properties": {
+          "hypothesis_key": { "type": "string", "minLength": 1 },
+          "stance": { "type": "string", "enum": ["support", "counter", "refine", "watch", "sleep"] },
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "novelty": { "type": "number", "minimum": 0, "maximum": 1 },
+          "urgency": { "type": "number", "minimum": 0, "maximum": 1 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" },
+          "questions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "votes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "vote", "confidence", "rationale"],
+        "properties": {
+          "hypothesis_key": { "type": "string", "minLength": 1 },
+          "vote": { "type": "string", "enum": ["promote", "monitor", "reject", "abstain"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "rationale": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "watch_items": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "indicator_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "objective", "hypothesis_key", "label_namespace", "target_repo", "scope_markdown", "data_sources", "proposed_formula", "backfill_window", "validation_notes", "validation_contract", "priority", "confidence", "novelty", "urgency", "cited_sources", "questions"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "objective": { "type": "string", "minLength": 1 },
+          "hypothesis_key": { "type": ["string", "null"] },
+          "label_namespace": { "type": "string", "minLength": 1 },
+          "target_repo": { "type": "string", "minLength": 1 },
+          "scope_markdown": { "type": "string", "minLength": 1 },
+          "data_sources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "proposed_formula": { "type": ["string", "null"] },
+          "backfill_window": { "type": ["string", "null"] },
+          "validation_notes": { "type": ["string", "null"] },
+          "validation_contract": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "novelty": { "type": "number", "minimum": 0, "maximum": 1 },
+          "urgency": { "type": "number", "minimum": 0, "maximum": 1 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" },
+          "questions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "analysis_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_kind", "title", "objective", "hypothesis_key", "context_key", "scope_markdown", "data_sources", "preferred_methods", "preferred_deliverables", "scenario_spec", "experiment_spec", "priority", "cited_sources"],
+        "properties": {
+          "request_kind": { "type": "string", "enum": ["analysis", "scenario_lab", "lab_research"] },
+          "title": { "type": "string", "minLength": 1 },
+          "objective": { "type": "string", "minLength": 1 },
+          "hypothesis_key": { "type": ["string", "null"] },
+          "context_key": { "type": ["string", "null"] },
+          "scope_markdown": { "type": "string", "minLength": 1 },
+          "data_sources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "preferred_methods": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "preferred_deliverables": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "scenario_spec": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["actor_set", "perturbations", "watch_variables", "success_criteria", "failure_criteria", "horizon_label", "depth", "context_key"],
+            "properties": {
+              "actor_set": { "type": "array", "items": { "type": "string" } },
+              "perturbations": { "type": "array", "items": { "type": "string" } },
+              "watch_variables": { "type": "array", "items": { "type": "string" } },
+              "success_criteria": { "type": "array", "items": { "type": "string" } },
+              "failure_criteria": { "type": "array", "items": { "type": "string" } },
+              "horizon_label": { "type": ["string", "null"] },
+              "depth": { "type": ["string", "null"], "enum": ["quick", "standard", "deep", null] },
+              "context_key": { "type": ["string", "null"] }
+            }
+          },
+          "experiment_spec": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["target_kinds", "horizons_hours", "feature_profiles", "context_hours", "train_window_hours", "test_window_hours", "max_splits", "max_candidates", "promote_if_beats_current"],
+            "properties": {
+              "target_kinds": { "type": "array", "items": { "type": "string", "enum": ["path_return_bps", "regime_continuation", "failed_auction_probability", "rv_implied_gap_bps"] }, "minItems": 1 },
+              "horizons_hours": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 1 },
+              "feature_profiles": { "type": "array", "items": { "type": "string", "enum": ["full_context", "no_macro", "no_options", "no_flow", "latent_only", "microstructure_only"] }, "minItems": 1 },
+              "context_hours": { "type": ["integer", "null"], "minimum": 168 },
+              "train_window_hours": { "type": ["integer", "null"], "minimum": 24 },
+              "test_window_hours": { "type": ["integer", "null"], "minimum": 12 },
+              "max_splits": { "type": ["integer", "null"], "minimum": 1, "maximum": 12 },
+              "max_candidates": { "type": ["integer", "null"], "minimum": 1, "maximum": 64 },
+              "promote_if_beats_current": { "type": ["boolean", "null"] }
+            }
+          },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "cited_sources": { "$ref": "#/$defs/cited_sources" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "cited_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_type", "label", "claim", "url"],
+        "properties": {
+          "source_type": { "type": "string", "enum": ["packet", "forum", "memory", "web"] },
+          "label": { "type": "string", "minLength": 1 },
+          "claim": { "type": "string", "minLength": 1 },
+          "url": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

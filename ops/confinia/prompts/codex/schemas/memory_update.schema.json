@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "memory_update",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "summary", "hypothesis_actions", "memory_notes", "docket_updates", "pattern_memories", "failure_mode_memories", "source_reliability_notes", "process_lessons", "analog_links"],
+  "properties": {
+    "role": { "type": "string", "const": "memory_curator" },
+    "summary": { "type": "string", "minLength": 1 },
+    "hypothesis_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hypothesis_key", "status", "reason", "next_review_at_utc"],
+        "properties": {
+          "hypothesis_key": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["open", "watch", "proposal", "archived"] },
+          "reason": { "type": "string", "minLength": 1 },
+          "next_review_at_utc": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "memory_notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scope", "title", "body_markdown", "hypothesis_key"],
+        "properties": {
+          "scope": { "type": "string", "enum": ["global", "macro", "options", "flow", "portfolio", "hypothesis"] },
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "hypothesis_key": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "docket_updates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body_markdown", "priority", "status", "due_at_utc", "hypothesis_key"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "body_markdown": { "type": "string", "minLength": 1 },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "status": { "type": "string", "enum": ["open", "watch", "done"] },
+          "due_at_utc": { "type": ["string", "null"] },
+          "hypothesis_key": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "pattern_memories": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/structured_memory" }
+    },
+    "failure_mode_memories": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/structured_memory" }
+    },
+    "source_reliability_notes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source_note" }
+    },
+    "process_lessons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/process_lesson" }
+    },
+    "analog_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_scope_kind", "source_scope_key", "target_scope_kind", "target_scope_key", "reason", "weight"],
+        "properties": {
+          "source_scope_kind": { "type": "string", "minLength": 1 },
+          "source_scope_key": { "type": "string", "minLength": 1 },
+          "target_scope_kind": { "type": "string", "minLength": 1 },
+          "target_scope_key": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 },
+          "weight": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "structured_memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body_markdown", "scope_kind", "scope_key", "case_key", "hypothesis_key", "importance", "signals", "evidence", "trigger_signals", "repair_tests"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body_markdown": { "type": "string", "minLength": 1 },
+        "scope_kind": { "type": "string", "minLength": 1 },
+        "scope_key": { "type": ["string", "null"] },
+        "case_key": { "type": ["string", "null"] },
+        "hypothesis_key": { "type": ["string", "null"] },
+        "importance": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "signals": { "type": "array", "items": { "type": "string" } },
+        "evidence": { "type": "array", "items": { "type": "string" } },
+        "trigger_signals": { "type": "array", "items": { "type": "string" } },
+        "repair_tests": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "source_note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body_markdown", "scope_kind", "scope_key", "case_key", "hypothesis_key", "importance", "source_label", "reliability_assessment"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body_markdown": { "type": "string", "minLength": 1 },
+        "scope_kind": { "type": "string", "minLength": 1 },
+        "scope_key": { "type": ["string", "null"] },
+        "case_key": { "type": ["string", "null"] },
+        "hypothesis_key": { "type": ["string", "null"] },
+        "importance": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "source_label": { "type": ["string", "null"] },
+        "reliability_assessment": { "type": ["string", "null"] }
+      }
+    },
+    "process_lesson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body_markdown", "scope_kind", "scope_key", "case_key", "hypothesis_key", "importance", "recommended_action", "evidence"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body_markdown": { "type": "string", "minLength": 1 },
+        "scope_kind": { "type": "string", "minLength": 1 },
+        "scope_key": { "type": ["string", "null"] },
+        "case_key": { "type": ["string", "null"] },
+        "hypothesis_key": { "type": ["string", "null"] },
+        "importance": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "recommended_action": { "type": ["string", "null"] },
+        "evidence": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
