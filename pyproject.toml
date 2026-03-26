@@ -17,6 +17,12 @@ dependencies = [
   "urllib3<2",
 ]
 
+[project.urls]
+Homepage = "https://confinia.xyz/"
+Documentation = "https://github.com/confinia/confinia#readme"
+Repository = "https://github.com/confinia/confinia"
+Issues = "https://github.com/confinia/confinia/issues"
+
 [project.scripts]
 confinia = "confinia.cli:main"
 

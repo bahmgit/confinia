@@ -248,4 +248,4 @@ Recommended reading order:
 
 Apache-2.0. See [LICENSE](LICENSE).
 
-opensource@confinia.invalid
+bahman@confinia.xyz

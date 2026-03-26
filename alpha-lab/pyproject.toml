@@ -16,6 +16,12 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
 ]
 
+[project.urls]
+Homepage = "https://confinia.xyz/"
+Documentation = "https://github.com/confinia/confinia/tree/main/alpha-lab"
+Repository = "https://github.com/confinia/confinia"
+Issues = "https://github.com/confinia/confinia/issues"
+
 [project.scripts]
 alpha-lab = "alpha_lab.cli:main"
 
