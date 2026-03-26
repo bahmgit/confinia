@@ -14,12 +14,12 @@
   <a href="https://youtu.be/_Vg4MjffpTs">5-minute walkthrough</a>
 </p>
 
-## Fund
+## Live Deployment
 
 An on-chain verifiable live deployment surface for Confinia.
 
 <p align="center">
-  <img src="docs/assets/hyperliquid-wallet.png" alt="Confinia fund surface via Hyperliquid" width="100%" />
+  <img src="docs/assets/hyperliquid-wallet.png" alt="Confinia live deployment surface via Hyperliquid" width="100%" />
 </p>
 
 Direct query via Hyperliquid API.
