@@ -14,6 +14,22 @@
   <a href="https://youtu.be/_Vg4MjffpTs">5-minute walkthrough</a>
 </p>
 
+## Fund
+
+A fund trading Bitcoin. Beneath it runs an autonomous research system. The machine works continuously. Judgment stays human.
+
+<p align="center">
+  <img src="docs/assets/hyperliquid-wallet.png" alt="Confinia fund surface via Hyperliquid" width="100%" />
+</p>
+
+Direct query via Hyperliquid API.
+
+```bash
+curl -s https://api.hyperliquid.xyz/info \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"portfolio","user":"0x160d4B2B10677F304d2999E6B2FcddEbb612D36f"}'
+```
+
 Confinia is closer to an institutional research desk runtime than to an AI trading bot.
 
 A live decision system has two very different jobs. One is continuous and measurable: track markets, rebuild context, preserve state, replay policies, and publish outputs. The other is scarce and consequential: frame the question, judge whether the evidence is real, decide what should count, and take responsibility for deployment. Confinia keeps the first layer running so the second can stay deliberate.
