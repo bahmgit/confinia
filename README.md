@@ -16,7 +16,7 @@
 
 ## Fund
 
-A fund trading Bitcoin. Beneath it runs an autonomous research system. The machine works continuously. Judgment stays human.
+An on-chain verifiable live deployment surface for Confinia.
 
 <p align="center">
   <img src="docs/assets/hyperliquid-wallet.png" alt="Confinia fund surface via Hyperliquid" width="100%" />
