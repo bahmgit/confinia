@@ -1,12 +1,25 @@
+<p align="center">
+  <img src="docs/assets/control-surface.png" alt="Confinia control surface" width="720" />
+</p>
+
+<p align="center">
+  <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
+  <a href="#documentation"><strong>Docs</strong></a> &middot;
+  <a href="https://confinia.xyz"><strong>Website</strong></a> &middot;
+  <a href="https://github.com/bamhann/confinia"><strong>GitHub</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bamhann/confinia/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 License" /></a>
+  <a href="https://github.com/bamhann/confinia/stargazers"><img src="https://img.shields.io/github/stars/bamhann/confinia?style=flat" alt="Stars" /></a>
+  <a href="https://confinia.xyz"><img src="https://img.shields.io/badge/website-confinia.xyz-0f172a" alt="Website" /></a>
+</p>
+
 <h1 align="center"><strong>Confinia</strong></h1>
 
 <h3 align="center">Confinia is an operating system for continuous research, empirical verification, and deployment governance in market decision systems.</h3>
 
 <p align="center">Most of the work in a live market system is measurable: watch state, rebuild evidence, replay conditioned behavior, preserve memory, and keep surfaces current. The scarce layer sits higher: deciding which questions matter, which evidence survives scrutiny, and when a deployment implication is real enough to deserve attention. Confinia is built for that split. It keeps the measurable layer continuous, keeps cognition bounded, keeps quantitative truth outside prose, and keeps the operator close to judgment and capital.</p>
-
-<p align="center">
-  <img src="docs/assets/control-surface.png" alt="Confinia control surface" width="100%" />
-</p>
 
 ## Live Deployment
 
@@ -164,6 +177,8 @@ Confinia is not aimed at:
 - teams unwilling to maintain real data, governance, and runtime infrastructure.
 
 The stack assumes real evidence surfaces and real operating discipline. That is part of the design.
+
+<a id="quickstart"></a>
 
 ## Quick Install
 
