@@ -29,6 +29,8 @@ class ServiceManagerTests(unittest.TestCase):
                 profile_name="openai_auth",
                 provider_mode="openai_auth",
                 model="gpt-5.4",
+                notifier_enabled=True,
+                telegram_bot_token="bot-token",
                 secret_backend="file",
             )
         return program_path, data_sources_path
@@ -55,6 +57,7 @@ class ServiceManagerTests(unittest.TestCase):
 
             row_names = {row["name"] for row in rows}
             self.assertIn("desk", row_names)
+            self.assertIn("notifier", row_names)
             self.assertIn("alpha_lab", row_names)
 
             desk_plist = launch_agents_dir / "ai.confinia.desk.plist"
@@ -89,6 +92,7 @@ class ServiceManagerTests(unittest.TestCase):
 
             row_names = {row["name"] for row in rows}
             self.assertIn("desk", row_names)
+            self.assertIn("notifier", row_names)
             self.assertIn("alpha_lab", row_names)
 
             desk_unit = systemd_user_dir / "ai.confinia.desk.service"

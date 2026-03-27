@@ -9,7 +9,6 @@ from .domain_profile import program_domain_pack, replace_domain_text
 from .render import render_forum_snapshot
 from .truth_intelligence import compact_truth_scorecard
 from .util import ensure_dir, hash_file, load_json, write_json, write_text
-from .website_export import export_publications_to_website
 
 
 def _load_toml(path: Path) -> Dict[str, Any]:
@@ -151,7 +150,6 @@ def publish_site(
     artifact_root: Path,
     publishing_cfg: Dict[str, Any],
     current_run_id: str | None = None,
-    website_export_cfg: Dict[str, Any] | None = None,
     program=None,
     runtime_program_path: Path | None = None,
 ) -> Dict[str, Any]:
@@ -595,10 +593,6 @@ def publish_site(
             "institution_graph": hash_file(site_root / control_links["institution_graph"]),
         }
 
-    website_manifest = None
-    if website_export_cfg:
-        website_manifest = export_publications_to_website(storage=storage, website_cfg=website_export_cfg)
-
     manifest = {
         "index_path": str(index_path),
         "feed_path": str(feed_path),
@@ -618,7 +612,6 @@ def publish_site(
         "audit_packs_path": str(audit_packs_path),
         "analysis_reports_path": str(analysis_reports_path),
         "research_jobs_path": str(research_jobs_path),
-        "website_manifest": website_manifest,
         **{f"{key}_path": str(site_root / rel) for key, rel in control_links.items()},
         "hashes": {
             "index_path": hash_file(index_path),
@@ -669,13 +662,5 @@ def publish_site(
             publication_kind="control_manifest",
             path=site_root / control_links["control_manifest"],
             sha256=manifest["hashes"]["control_manifest"],
-        )
-    if website_manifest and website_manifest.get("enabled"):
-        website_manifest_path = Path(website_manifest["manifest_path"])
-        storage.record_publication(
-            run_id=current_run_id,
-            publication_kind="website_export_manifest",
-            path=website_manifest_path,
-            sha256=website_manifest["hashes"]["manifest_path"],
         )
     return manifest

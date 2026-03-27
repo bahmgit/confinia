@@ -517,7 +517,6 @@ def frontier_cycle(
             artifact_root=root,
             publishing_cfg=program.publishing,
             current_run_id=None,
-            website_export_cfg=program.website_export,
             program=program,
             runtime_program_path=program_path,
         )

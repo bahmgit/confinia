@@ -327,10 +327,6 @@ class ProgramConfig:
         return self.raw["publishing"]
 
     @property
-    def website_export(self) -> Dict[str, Any]:
-        return self.raw.get("website_export", {})
-
-    @property
     def analysis(self) -> Dict[str, Any]:
         return self.raw["analysis"]
 

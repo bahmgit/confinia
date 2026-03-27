@@ -213,18 +213,24 @@ uv run confinia onboard
 
 The wizard writes `program.toml`, `data_sources.toml`, the runtime env, domain overlays, alpha-lab wiring, and secret refs. It keeps the quickstart path focused on a single supervised desk runtime rather than the full deployment surface.
 
-The onboarding summary prints the exact alpha-lab, preflight, and cycle commands for the generated paths. With the managed defaults, the next steps are:
+The onboarding summary prints the exact alpha-lab, preflight, cycle, and optional notifier commands for the generated paths. With the managed defaults, the next steps are:
 
 ```bash
 uv run confinia preflight
 uv run confinia run cycle
 ```
 
-Open the control surface or publish the site payloads:
+Inspect the local operator surface:
 
 ```bash
 uv run confinia control
-uv run confinia publish
+```
+
+If you enabled Telegram alerts during onboarding, install and start the notifier when you are ready for continuous operator pings:
+
+```bash
+uv run confinia services install notifier
+uv run confinia services start notifier
 ```
 
 ## Tests

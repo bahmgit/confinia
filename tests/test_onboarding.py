@@ -27,7 +27,11 @@ class OnboardingTests(unittest.TestCase):
                     model="qwen3-coder",
                     base_url="http://127.0.0.1:11434",
                     oss_provider="ollama",
+                    notifier_enabled=True,
+                    telegram_bot_token="bot-token",
+                    telegram_chat_id="123456",
                     notifier_secret_env_path=str(notifier_secret),
+                    secret_backend="file",
                 )
             program = load_program(program_path)
             profile = program.agent_runtime["profiles"]["local_ollama"]
@@ -35,12 +39,18 @@ class OnboardingTests(unittest.TestCase):
             self.assertEqual(profile["provider_mode"], "oss")
             self.assertEqual(profile["model"], "qwen3-coder")
             self.assertEqual(profile["base_url"], "http://127.0.0.1:11434")
+            self.assertTrue(program.notifier["enabled"])
             self.assertEqual(program.notifier["secret_env_path"], str(notifier_secret.resolve()))
             self.assertEqual(program.notifier["data_sources_path"], str(data_sources_path.resolve()))
+            self.assertTrue(str(program.notifier.get("telegram_token_secret_ref") or "").startswith("file:"))
+            self.assertTrue(str(program.notifier.get("telegram_chat_id_secret_ref") or "").startswith("file:"))
             self.assertTrue(program.resolve_path(program.prompting["policy_path"]).is_absolute())
             self.assertTrue(data_sources_path.exists())
             self.assertEqual(payload["runtime_profile"], "local_ollama")
             self.assertEqual(payload["provider_mode"], "oss")
+            self.assertTrue(payload["notifier_setup"]["enabled"])
+            self.assertTrue(payload["notifier_setup"]["token_configured"])
+            self.assertTrue(payload["notifier_setup"]["chat_id_configured"])
             self.assertTrue(payload["env_presence"]["runtime_env_path_exists"])
 
     def test_onboard_runtime_materializes_openai_compatible_profile(self) -> None:
@@ -76,6 +86,7 @@ class OnboardingTests(unittest.TestCase):
                 "1",
                 "BTC-USD",
                 "1",
+                "",
                 "",
             ])
             secrets = iter([
@@ -129,6 +140,7 @@ class OnboardingTests(unittest.TestCase):
                 "ETH-USD",
                 "1",
                 "",
+                "",
             ])
             secret_answers = iter([
                 "postgres://market-core",
@@ -172,6 +184,13 @@ class OnboardingTests(unittest.TestCase):
                 ]
             },
             "alpha_lab_runtime": {"config_path": "/tmp/alpha_lab.toml"},
+            "notifier_setup": {
+                "enabled": True,
+                "mode": "secure",
+                "token_configured": True,
+                "chat_id_configured": False,
+                "chat_id_discovery_pending": True,
+            },
             "ready_for_preflight": True,
         }
         with patch("confinia.onboarding.infer_install_root", return_value=Path("/tmp/install")):
@@ -179,6 +198,8 @@ class OnboardingTests(unittest.TestCase):
         self.assertIn("`alpha-lab run-once --config /tmp/alpha_lab.toml`", summary)
         self.assertIn("`confinia preflight --program /tmp/program.toml --data-sources /tmp/data_sources.toml`", summary)
         self.assertIn("`confinia run cycle --program /tmp/program.toml --data-sources /tmp/data_sources.toml`", summary)
+        self.assertIn("`confinia services install notifier --program /tmp/program.toml --data-sources /tmp/data_sources.toml`", summary)
+        self.assertIn("DM your Telegram bot once so Confinia can discover the chat id.", summary)
         self.assertNotIn("uv run confinia", summary)
 
 

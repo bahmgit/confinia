@@ -21,7 +21,6 @@ from .util import excerpt, utc_timestamp
 
 _LAUNCHD_PID_RE = re.compile(r"\bpid\s*=\s*(\d+)")
 _PGREP_RESEARCH_JOB_PATTERNS = (
-    "confinia.cli research-job-daemon --program",
     "confinia.cli service-process research-jobs --program",
 )
 
@@ -403,7 +402,8 @@ def ensure_research_worker(
             sys.executable,
             "-m",
             "confinia.cli",
-            "research-job-daemon",
+            "service-process",
+            "research-jobs",
             "--program",
             str(runtime_program_path),
             "--max-runtime-seconds",

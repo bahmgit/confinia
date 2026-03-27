@@ -113,7 +113,6 @@ class RunSettlementTests(unittest.TestCase):
             program = SimpleNamespace(
                 root=root,
                 publishing={},
-                website_export={},
                 runtime={},
                 resolve_path=lambda value: (root / value),
             )

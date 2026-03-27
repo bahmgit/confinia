@@ -129,12 +129,6 @@ max_proposals = 24
 max_audit_packs = 12
 max_analysis_reports = 12
 
-[website_export]
-enabled = false
-root = "site/public"
-base_url = "https://example.com"
-max_articles = 32
-
 [analysis]
 enabled = true
 auto_run = true

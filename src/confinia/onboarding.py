@@ -511,14 +511,14 @@ def _materialize_secret_refs(
             raw_program.setdefault("agent_runtime", {}).setdefault("profiles", {})[default_profile] = runtime_profile
 
     notifier = dict(raw_program.get("notifier") or {})
-    for env_name, secret_name, field_name in (
-        ("TELEGRAM_BOT_TOKEN", "telegram_bot_token", "telegram_token_secret_ref"),
-        ("TELEGRAM_CHAT_ID", "telegram_chat_id", "telegram_chat_id_secret_ref"),
+    for env_name, secret_name, field_name, inline_key in (
+        ("TELEGRAM_BOT_TOKEN", "telegram_bot_token", "telegram_token_secret_ref", "telegram_bot_token"),
+        ("TELEGRAM_CHAT_ID", "telegram_chat_id", "telegram_chat_id_secret_ref", "telegram_chat_id"),
     ):
         ref = remember(
             f"notifier.{field_name}",
             secret_name=secret_name,
-            raw_value=inline.get(f"notifier.{field_name}") or os.environ.get(env_name, ""),
+            raw_value=inline.get(f"notifier.{inline_key}") or inline.get(f"notifier.{field_name}") or os.environ.get(env_name, ""),
             env_name=env_name,
         )
         if ref:
@@ -589,6 +589,9 @@ def onboard_runtime(
     runtime_api_key: str | None = None,
     oss_provider: str | None = None,
     notifier_secret_env_path: str | None = None,
+    notifier_enabled: bool | None = None,
+    telegram_bot_token: str | None = None,
+    telegram_chat_id: str | None = None,
     secret_backend: str | None = None,
     clear_secret_refs: bool = False,
     interactive: bool = False,
@@ -737,6 +740,13 @@ def onboard_runtime(
             "Secret file path",
             default=notifier_secret_env_path or str(resolve_home().secrets_env_path),
         )
+        notifier_enabled = _prompt_bool("Enable Telegram operator alerts", default=bool((raw_program.get("notifier") or {}).get("enabled", False)))
+        if notifier_enabled:
+            telegram_bot_token = _prompt("Telegram bot token", default=telegram_bot_token or "")
+            telegram_chat_id = _prompt(
+                "Telegram chat id (optional; leave blank to auto-discover after you DM the bot)",
+                default=telegram_chat_id or "",
+            )
         secret_backend = _prompt("Secret backend (auto/keychain/file/env)", default=secret_backend or "auto")
 
     if alpha_lab_root not in (None, ""):
@@ -850,6 +860,8 @@ def onboard_runtime(
     notifier = dict(raw_program.get("notifier") or {})
     notifier_path = Path(str(notifier_secret_env_path or secret_file_path)).expanduser()
     notifier["secret_env_path"] = str(notifier_path.resolve())
+    if notifier_enabled is not None:
+        notifier["enabled"] = bool(notifier_enabled)
     raw_program["notifier"] = notifier
 
     overlay = materialize_domain_overlay(
@@ -902,6 +914,8 @@ def onboard_runtime(
         "options.dsn": str(options_dsn or ""),
         "position_backend.token": str(position_backend_token or ""),
         f"agent_runtime.{chosen_profile}.api_key": str(runtime_api_key or ""),
+        "notifier.telegram_bot_token": str(telegram_bot_token or ""),
+        "notifier.telegram_chat_id": str(telegram_chat_id or ""),
     }
     secret_manifest = _materialize_secret_refs(
         raw_program=raw_program,
@@ -924,6 +938,7 @@ def onboard_runtime(
     program = load_program(program_path)
     data_sources = load_data_sources(data_sources_path)
     health = runtime_health(program)
+    notifier_cfg = dict(program.notifier or {})
     source_env_checks = [
         ("market_core", data_sources.market_core, True),
         ("market_indicator", data_sources.market_indicator, True),
@@ -942,6 +957,19 @@ def onboard_runtime(
         env_presence[name] = present
         if required and not present:
             missing_envs.append(env_name or name)
+    notifier_mode = (
+        "disabled"
+        if not bool(notifier_cfg.get("enabled", False))
+        else ("env" if str(secret_manifest["backend"] or "").strip() == "env" else "secure")
+    )
+    notifier_token_ready = bool(
+        str(notifier_cfg.get("telegram_token_secret_ref") or "").strip()
+        or os.environ.get("TELEGRAM_BOT_TOKEN")
+    )
+    notifier_chat_ready = bool(
+        str(notifier_cfg.get("telegram_chat_id_secret_ref") or "").strip()
+        or os.environ.get("TELEGRAM_CHAT_ID")
+    )
     return {
         "program_path": str(program_path),
         "data_sources_path": str(data_sources_path),
@@ -962,6 +990,13 @@ def onboard_runtime(
         "captured_secret_refs": dict(secret_manifest["refs"]),
         "secret_backend": secret_manifest["backend"],
         "alpha_lab_runtime": alpha_lab_runtime,
+        "notifier_setup": {
+            "enabled": bool(notifier_cfg.get("enabled", False)),
+            "mode": notifier_mode,
+            "token_configured": notifier_token_ready,
+            "chat_id_configured": notifier_chat_ready,
+            "chat_id_discovery_pending": bool(notifier_cfg.get("enabled", False)) and not notifier_chat_ready,
+        },
     }
 
 
@@ -1283,6 +1318,34 @@ def run_onboarding_wizard(
                 allow_blank=bool(str(position_backend.get("token_secret_ref") or "").strip()),
             )
 
+    notifier_cfg = dict(raw_program.get("notifier") or {})
+    notifier_enabled = wizard.confirm(
+        "Enable Telegram operator alerts?",
+        default=bool(notifier_cfg.get("enabled", False)),
+    )
+    telegram_bot_token = None
+    telegram_chat_id = None
+    if notifier_enabled:
+        if credential_mode == "secure":
+            telegram_bot_token = wizard.secret(
+                "Telegram bot token (leave blank to keep current)",
+                allow_blank=bool(str(notifier_cfg.get("telegram_token_secret_ref") or "").strip()),
+            )
+            telegram_chat_id = wizard.secret(
+                "Telegram chat id (optional; leave blank to keep current or auto-discover)",
+                allow_blank=True,
+            )
+        else:
+            wizard.note(
+                "\n".join(
+                    [
+                        "Confinia will read TELEGRAM_BOT_TOKEN from the environment.",
+                        "TELEGRAM_CHAT_ID is optional. If it is unset, DM the bot once and the notifier can discover it.",
+                    ]
+                ),
+                "Telegram Alerts",
+            )
+
     return onboard_runtime(
         program_path=program_path,
         data_sources_path=data_sources_path,
@@ -1295,6 +1358,9 @@ def run_onboarding_wizard(
         env_key=env_key,
         runtime_api_key=runtime_api_key,
         oss_provider=oss_provider,
+        notifier_enabled=notifier_enabled,
+        telegram_bot_token=telegram_bot_token,
+        telegram_chat_id=telegram_chat_id,
         secret_backend="env" if credential_mode == "env" else "file",
         clear_secret_refs=credential_mode == "env",
         asset_label=asset_label,
@@ -1336,8 +1402,19 @@ def render_onboarding_summary(payload: Dict[str, Any]) -> str:
         if managed_install
         else f"uv run confinia run cycle --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
     )
+    notifier_install_cmd = (
+        f"confinia services install notifier --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+        if managed_install
+        else f"uv run confinia services install notifier --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+    )
+    notifier_start_cmd = (
+        f"confinia services start notifier --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+        if managed_install
+        else f"uv run confinia services start notifier --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+    )
     runtime_health = dict(payload.get("runtime_health") or {})
     profiles = list(runtime_health.get("profiles") or [])
+    notifier_setup = dict(payload.get("notifier_setup") or {})
     profile_row = next(
         (row for row in profiles if str(row.get("profile_name") or "") == str(payload.get("runtime_profile") or "")),
         None,
@@ -1364,6 +1441,15 @@ def render_onboarding_summary(payload: Dict[str, Any]) -> str:
         )
     if payload.get("alpha_lab_runtime"):
         lines.append(f"Alpha-lab config: {payload['alpha_lab_runtime'].get('config_path') or '-'}")
+    if notifier_setup.get("enabled"):
+        lines.append(
+            "Operator alerts: telegram"
+            + (
+                f" | mode={notifier_setup.get('mode')}"
+                if notifier_setup.get("mode")
+                else ""
+            )
+        )
     missing_envs = [str(item) for item in list(payload.get("missing_envs") or []) if str(item).strip()]
     if missing_envs:
         lines.extend(
@@ -1389,6 +1475,15 @@ def render_onboarding_summary(payload: Dict[str, Any]) -> str:
         "- Run one Confinia cycle: "
         f"`{cycle_cmd}`"
     )
+    if notifier_setup.get("enabled"):
+        if not notifier_setup.get("token_configured"):
+            lines.append("- Export `TELEGRAM_BOT_TOKEN` before starting the notifier.")
+        if notifier_setup.get("chat_id_discovery_pending"):
+            lines.append("- DM your Telegram bot once so Confinia can discover the chat id.")
+        lines.append(
+            "- Start continuous alerts when ready: "
+            f"`{notifier_install_cmd}` then `{notifier_start_cmd}`"
+        )
     if payload.get("ready_for_preflight"):
         lines.append("- The generated config is ready for preflight.")
     return "\n".join(lines).rstrip()

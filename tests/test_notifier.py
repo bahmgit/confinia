@@ -1,6 +1,23 @@
+import json
 import unittest
+from unittest.mock import patch
 
-from confinia.notifier import DEFAULT_EVENT_TYPES, _enabled_event_types, _format_event_message
+from confinia.notifier import DEFAULT_EVENT_TYPES, _discover_chat_id, _enabled_event_types, _format_event_message
+
+
+class _FakeResponse:
+    def __init__(self, payload: dict, *, status: int = 200) -> None:
+        self.status = status
+        self._body = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self) -> "_FakeResponse":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return False
 
 
 class NotifierTests(unittest.TestCase):
@@ -33,6 +50,19 @@ class NotifierTests(unittest.TestCase):
         self.assertIn("kind=alpha_lab_promotion_review", text)
         self.assertIn("research=research-1", text)
         self.assertIn("promotions=2", text)
+
+    def test_discover_chat_id_uses_latest_message_chat(self) -> None:
+        payload = {
+            "ok": True,
+            "result": [
+                {"update_id": 1, "message": {"chat": {"id": 101}}},
+                {"update_id": 2, "edited_message": {"chat": {"id": 202}}},
+            ],
+        }
+        with patch("urllib.request.urlopen", return_value=_FakeResponse(payload)):
+            chat_id, error = _discover_chat_id("token", 10.0)
+        self.assertEqual(chat_id, "202")
+        self.assertEqual(error, "")
 
 
 if __name__ == "__main__":

@@ -61,11 +61,6 @@ _LEGACY_TOP_LEVEL_COMMANDS = {
     "list-mandates",
     "batch-mandates",
     "frontier-cycle",
-    "frontier-daemon",
-    "notify-daemon",
-    "guardian-daemon",
-    "research-job-daemon",
-    "website-export",
 }
 
 
@@ -1004,28 +999,6 @@ def build_parser() -> argparse.ArgumentParser:
     legacy_frontier_cycle.add_argument("--run-id-prefix", default="frontier")
     legacy_frontier_cycle.add_argument("--force", action="store_true")
 
-    legacy_frontier_daemon = sub.add_parser("frontier-daemon", help=argparse.SUPPRESS)
-    legacy_frontier_daemon.add_argument("--program", required=True)
-    legacy_frontier_daemon.add_argument("--data-sources")
-    legacy_frontier_daemon.add_argument("--run-id-prefix", default="frontier")
-    legacy_frontier_daemon.add_argument("--max-cycles", type=int)
-    legacy_frontier_daemon.add_argument("--max-runtime-seconds", type=int)
-
-    legacy_notify = sub.add_parser("notify-daemon", help=argparse.SUPPRESS)
-    legacy_notify.add_argument("--program", required=True)
-    legacy_notify.add_argument("--max-runtime-seconds", type=int)
-
-    legacy_guardian = sub.add_parser("guardian-daemon", help=argparse.SUPPRESS)
-    legacy_guardian.add_argument("--program", required=True)
-    legacy_guardian.add_argument("--max-runtime-seconds", type=int)
-
-    legacy_research_jobs = sub.add_parser("research-job-daemon", help=argparse.SUPPRESS)
-    legacy_research_jobs.add_argument("--program", required=True)
-    legacy_research_jobs.add_argument("--max-runtime-seconds", type=int)
-
-    legacy_website_export = sub.add_parser("website-export", help=argparse.SUPPRESS)
-    legacy_website_export.add_argument("--program", required=True)
-
     sub._choices_actions = [
         action
         for action in sub._choices_actions
@@ -1117,8 +1090,6 @@ def _normalize_legacy_cli_args(args: argparse.Namespace) -> argparse.Namespace:
             daemon=False,
             force=args.force,
         )
-    if args.cmd == "website-export":
-        return argparse.Namespace(cmd="publish", program=args.program)
     return args
 
 
@@ -1190,25 +1161,6 @@ def main() -> None:
     if args.cmd != "update":
         _maybe_bootstrap_runtime_env(program_path)
     directive_override = _resolve_directive_override(args, runtime_program_path=program_path)
-
-    if args.cmd == "guardian-daemon":
-        guardian_daemon(program_path, max_runtime_seconds=args.max_runtime_seconds)
-        return
-    if args.cmd == "notify-daemon":
-        notifier_daemon(program_path, max_runtime_seconds=args.max_runtime_seconds)
-        return
-    if args.cmd == "research-job-daemon":
-        research_job_daemon(program_path, max_runtime_seconds=args.max_runtime_seconds)
-        return
-    if args.cmd == "frontier-daemon":
-        frontier_daemon(
-            program_path,
-            data_sources_path=data_sources_path,
-            run_id_prefix=args.run_id_prefix,
-            max_cycles=args.max_cycles,
-            max_runtime_seconds=args.max_runtime_seconds,
-        )
-        return
 
     if args.cmd == "preflight":
         preflight(program_path, data_sources_path or _default_data_sources_path())
@@ -1579,7 +1531,6 @@ def main() -> None:
                 artifact_root=artifact_root(program),
                 publishing_cfg=program.publishing,
                 current_run_id=None,
-                website_export_cfg=program.website_export,
                 program=program,
                 runtime_program_path=program_path,
             )
@@ -1594,7 +1545,6 @@ def main() -> None:
                 artifact_root=artifact_root(program),
                 publishing_cfg=program.publishing,
                 current_run_id=None,
-                website_export_cfg=program.website_export,
                 program=program,
                 runtime_program_path=program_path,
             )

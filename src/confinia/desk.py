@@ -3701,7 +3701,6 @@ def cycle(
                     artifact_root=root,
                     publishing_cfg=program.publishing,
                     current_run_id=run_id_current,
-                    website_export_cfg=program.website_export,
                     program=program,
                     runtime_program_path=program_path,
                 )
@@ -4264,7 +4263,6 @@ def cycle(
                 artifact_root=root,
                 publishing_cfg=program.publishing,
                 current_run_id=run_id_current,
-                website_export_cfg=program.website_export,
                 program=program,
                 runtime_program_path=program_path,
             )
