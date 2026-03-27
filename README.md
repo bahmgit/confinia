@@ -21,6 +21,31 @@
 
 <p align="center">Most of the work in a live market system is measurable: watch state, rebuild evidence, replay conditioned behavior, preserve memory, and keep surfaces current. The scarce layer sits higher: deciding which questions matter, which evidence survives scrutiny, and when a deployment implication is real enough to deserve attention. Confinia is built for that split. It keeps the measurable layer continuous, keeps cognition bounded, keeps quantitative truth outside prose, and keeps the operator close to judgment and capital.</p>
 
+<a id="quickstart"></a>
+
+## Quick Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bamhann/confinia/main/scripts/install.sh | bash
+```
+
+Works on Linux, macOS, and WSL2. The installer bootstraps `uv`, installs Python 3.11 if needed, clones a managed Confinia checkout, installs both `confinia` and `alpha-lab`, and leaves you at the guided onboarding flow.
+
+`git` must already be installed. Native Windows is not supported; use WSL2.
+
+After installation:
+
+```bash
+source ~/.zshrc   # or: source ~/.bashrc
+confinia onboard
+```
+
+Managed installs can be refreshed later with:
+
+```bash
+confinia update
+```
+
 ## Live Deployment
 
 An on-chain verifiable live deployment surface for Confinia.
@@ -177,31 +202,6 @@ Confinia is not aimed at:
 - teams unwilling to maintain real data, governance, and runtime infrastructure.
 
 The stack assumes real evidence surfaces and real operating discipline. That is part of the design.
-
-<a id="quickstart"></a>
-
-## Quick Install
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/bamhann/confinia/main/scripts/install.sh | bash
-```
-
-Works on Linux, macOS, and WSL2. The installer bootstraps `uv`, installs Python 3.11 if needed, clones a managed Confinia checkout, installs both `confinia` and `alpha-lab`, and leaves you at the guided onboarding flow.
-
-`git` must already be installed. Native Windows is not supported; use WSL2.
-
-After installation:
-
-```bash
-source ~/.zshrc   # or: source ~/.bashrc
-confinia onboard
-```
-
-Managed installs can be refreshed later with:
-
-```bash
-confinia update
-```
 
 ## Quickstart From Repo
 
