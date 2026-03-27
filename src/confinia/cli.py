@@ -22,6 +22,7 @@ from .installation import update_managed_install
 from .mandates import list_mandates, load_run_roles, load_run_status, resume_mandate, run_mandate
 from .mandate_batch import run_mandate_batch
 from .notifier import notifier_daemon
+from .onboarding import OnboardingCancelledError, render_onboarding_summary, run_onboarding_wizard
 from .program_scorecard import build_role_program_scorecard, scorecard_rows
 from .publisher import publish_site
 from .research_jobs import (
@@ -37,6 +38,7 @@ from .util import load_json, sha256_text, write_text
 
 
 _PUBLIC_TOP_LEVEL_COMMANDS = (
+    "onboard",
     "preflight",
     "run",
     "services",
@@ -258,12 +260,10 @@ def _overview_text() -> str:
                 f"Data sources:   {home.data_sources_path}",
                 "",
                 "Next:",
-                f"  1. Edit {home.program_path}",
-                f"  2. Edit {home.data_sources_path}",
-                "  3. Authenticate the runtime profile if needed (for Codex: `codex login`)",
-                "  4. Run `confinia doctor`",
-                "  5. Run `confinia services install`",
-                "  6. Run `confinia services start`",
+                "  1. Run `confinia onboard`",
+                "  2. Authenticate the runtime profile if needed (for Codex: `codex login`)",
+                "  3. Run `confinia doctor`",
+                "  4. Run `confinia preflight`",
             ]
         )
         return "\n".join(lines)
@@ -724,6 +724,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="{" + ",".join(_PUBLIC_TOP_LEVEL_COMMANDS) + "}",
     )
 
+    onboard = sub.add_parser("onboard", help="Guided runtime onboarding")
+    onboard.add_argument("--program", help="Program config path to create or update")
+    onboard.add_argument("--data-sources", help="Data-source config path to create or update")
+    onboard.add_argument("--runtime-root", help="Runtime root to seed and target")
+    onboard.add_argument("--flow", choices=["quickstart", "advanced"], help="Skip the setup-mode prompt")
+    onboard.add_argument("--json", action="store_true", help="Print the onboarding summary as JSON")
+
     pre = sub.add_parser("preflight")
     pre.add_argument("--program")
     pre.add_argument("--data-sources")
@@ -1150,6 +1157,24 @@ def main() -> None:
     if args.cmd == "update":
         payload = update_managed_install()
         print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+
+    if args.cmd == "onboard":
+        program_path = _resolve_program_path(getattr(args, "program", None), require_exists=False)
+        data_sources_path = _resolve_data_sources_path(getattr(args, "data_sources", None), require_exists=False)
+        try:
+            payload = run_onboarding_wizard(
+                program_path=program_path,
+                data_sources_path=data_sources_path,
+                runtime_root=Path(args.runtime_root).expanduser().resolve() if getattr(args, "runtime_root", None) else None,
+                flow=getattr(args, "flow", None),
+            )
+        except OnboardingCancelledError as exc:
+            raise SystemExit(str(exc))
+        if args.json:
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            print(render_onboarding_summary(payload))
         return
 
     if args.cmd == "run" and args.run_cmd in mandate_cmds:

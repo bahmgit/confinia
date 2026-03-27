@@ -106,6 +106,18 @@ def _write_manifest(path: Path, payload: Dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def _ensure_pip(python: Path) -> None:
+    probe = subprocess.run(
+        [str(python), "-m", "pip", "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if probe.returncode == 0:
+        return
+    subprocess.run([str(python), "-m", "ensurepip", "--upgrade"], check=True)
+
+
 def install_status() -> Dict[str, Any]:
     install_root = infer_install_root()
     manifest = load_install_manifest() if install_root is not None else None
@@ -156,6 +168,7 @@ def update_managed_install() -> Dict[str, Any]:
     before_version = str(manifest.get("confinia_version") or "") or None
     _checkout_install_ref(source_root, install_ref)
     python = current_python_executable()
+    _ensure_pip(python)
     subprocess.run(
         [
             str(python),

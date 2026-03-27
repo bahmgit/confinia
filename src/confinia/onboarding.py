@@ -1,15 +1,141 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from getpass import getpass
 import os
 from pathlib import Path
-from typing import Any, Dict
+import re
+import shutil
+from typing import Any, Callable, Dict, Sequence
 
 from .agent_runtime import runtime_health
 from .config import load_data_sources, load_program
 from .config_render import render_toml_document
 from .domain_profile import build_domain_profile, materialize_domain_overlay
-from .home import current_alpha_lab_executable, resolve_home, resolve_kernel_root, resolve_source_root
+from .home import current_alpha_lab_executable, infer_install_root, resolve_home, resolve_kernel_root, resolve_source_root
 from .secret_store import default_secret_backend, store_secret
+
+
+class OnboardingCancelledError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class MenuOption:
+    value: str
+    label: str
+    hint: str | None = None
+
+
+class OnboardingPrompter:
+    def __init__(
+        self,
+        *,
+        input_fn: Callable[[str], str] | None = None,
+        secret_input_fn: Callable[[str], str] | None = None,
+        output_fn: Callable[[str], None] | None = None,
+    ) -> None:
+        self._input = input_fn or input
+        self._secret_input = secret_input_fn or getpass
+        self._output = output_fn or print
+
+    def note(self, message: str, title: str | None = None) -> None:
+        if title:
+            self._output(title)
+        for line in str(message or "").splitlines():
+            self._output(line)
+        self._output("")
+
+    def select(
+        self,
+        message: str,
+        *,
+        options: Sequence[MenuOption],
+        default: str | None = None,
+    ) -> str:
+        if not options:
+            raise RuntimeError("selection requires at least one option")
+        option_map = {str(item.value): item for item in options}
+        default_value = default if default in option_map else str(options[0].value)
+        while True:
+            self.note(message)
+            for index, option in enumerate(options, start=1):
+                suffix = " [default]" if str(option.value) == default_value else ""
+                self._output(f"{index}. {option.label}{suffix}")
+                if option.hint:
+                    self._output(f"   {option.hint}")
+            raw = self._read(f"Select [{self._default_index(options, default_value)}]: ").strip()
+            if not raw:
+                self._output("")
+                return default_value
+            if raw.isdigit():
+                idx = int(raw)
+                if 1 <= idx <= len(options):
+                    self._output("")
+                    return str(options[idx - 1].value)
+            if raw in option_map:
+                self._output("")
+                return raw
+            self.note("Enter a listed number and press Enter.", "Invalid selection")
+
+    def confirm(self, message: str, *, default: bool = True) -> bool:
+        suffix = "[Y/n]" if default else "[y/N]"
+        while True:
+            raw = self._read(f"{message} {suffix}: ").strip().lower()
+            if not raw:
+                return default
+            if raw in {"y", "yes", "true", "1"}:
+                return True
+            if raw in {"n", "no", "false", "0"}:
+                return False
+            self.note("Enter y or n.", "Invalid selection")
+
+    def text(
+        self,
+        message: str,
+        *,
+        default: str | None = None,
+        validator: Callable[[str], str | None] | None = None,
+    ) -> str:
+        suffix = f" [{default}]" if default not in (None, "") else ""
+        while True:
+            raw = self._read(f"{message}{suffix}: ").strip()
+            value = raw if raw else str(default or "").strip()
+            if validator is None:
+                return value
+            issue = validator(value)
+            if issue is None:
+                return value
+            self.note(issue, "Invalid value")
+
+    def secret(
+        self,
+        message: str,
+        *,
+        allow_blank: bool = False,
+    ) -> str:
+        prompt = f"{message}: "
+        while True:
+            try:
+                value = self._secret_input(prompt)
+            except (EOFError, KeyboardInterrupt) as exc:
+                raise OnboardingCancelledError("onboarding cancelled") from exc
+            text = str(value or "").strip()
+            if text or allow_blank:
+                return text
+            self.note("A value is required or press Enter to keep the current one.", "Missing value")
+
+    def _default_index(self, options: Sequence[MenuOption], default: str) -> int:
+        for index, option in enumerate(options, start=1):
+            if str(option.value) == default:
+                return index
+        return 1
+
+    def _read(self, prompt: str) -> str:
+        try:
+            return self._input(prompt)
+        except (EOFError, KeyboardInterrupt) as exc:
+            raise OnboardingCancelledError("onboarding cancelled") from exc
 
 
 def _load_toml(path: Path) -> Dict[str, Any]:
@@ -90,6 +216,45 @@ def _normalize_config_path(raw: Any) -> str:
     return Path(text).as_posix()
 
 
+def _derive_asset_label(price_symbol: str, *, fallback: str = "PRIMARY") -> str:
+    token = str(price_symbol or "").strip().upper()
+    if not token:
+        return fallback
+    parts = [part for part in re.split(r"[^A-Z0-9]+", token) if part]
+    return parts[0] if parts else fallback
+
+
+def _sync_missing_tree(source: Path, target: Path) -> None:
+    if not source.exists():
+        return
+    try:
+        if source.resolve() == target.resolve():
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    for path in source.rglob("*"):
+        relative = path.relative_to(source)
+        dest = target / relative
+        if path.is_dir():
+            dest.mkdir(parents=True, exist_ok=True)
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            continue
+        shutil.copy2(path, dest)
+
+
+def _ensure_runtime_assets(
+    *,
+    runtime_root: Path,
+    asset_root: Path,
+    alpha_lab_root: Path | None,
+) -> None:
+    _sync_missing_tree(asset_root / "ops" / "confinia", runtime_root / "ops" / "confinia")
+    if alpha_lab_root is not None:
+        _sync_missing_tree(asset_root / "alpha-lab" / "config", alpha_lab_root / "config")
+
+
 def _upsert_env_file(path: Path, assignments: Dict[str, str]) -> None:
     lines = []
     existing: Dict[str, str] = {}
@@ -127,6 +292,43 @@ def _set_guardian_service(raw_program: Dict[str, Any], *, name: str, values: Dic
     services.append(dict(values))
     guardian["services"] = services
     raw_program["guardian"] = guardian
+
+
+def _clear_secret_refs(
+    raw_program: Dict[str, Any],
+    raw_data_sources: Dict[str, Any],
+    *,
+    profile_name: str,
+) -> None:
+    for section_name in ("market_core", "market_indicator", "macro", "options"):
+        section = dict(raw_data_sources.get(section_name) or {})
+        section.pop("dsn_secret_ref", None)
+        raw_data_sources[section_name] = section
+
+    position_backend = dict(raw_data_sources.get("position_backend") or {})
+    position_backend.pop("token_secret_ref", None)
+    raw_data_sources["position_backend"] = position_backend
+
+    agent_runtime = dict(raw_program.get("agent_runtime") or {})
+    profiles = dict(agent_runtime.get("profiles") or {})
+    profile = dict(profiles.get(profile_name) or {})
+    profile.pop("api_key_secret_ref", None)
+    profiles[profile_name] = profile
+    agent_runtime["profiles"] = profiles
+    raw_program["agent_runtime"] = agent_runtime
+
+
+def _apply_onboarding_flow_defaults(
+    raw_program: Dict[str, Any],
+    *,
+    flow: str,
+) -> None:
+    if str(flow or "").strip().lower() != "quickstart":
+        return
+    for section_name in ("guardian", "research_jobs", "frontier", "quant_engineering"):
+        section = dict(raw_program.get(section_name) or {})
+        section["enabled"] = False
+        raw_program[section_name] = section
 
 
 def _wire_alpha_lab_paths(
@@ -237,12 +439,14 @@ def _materialize_secret_refs(
     raw_data_sources: Dict[str, Any],
     secret_backend: str,
     secret_file_path: Path,
+    inline_values: Dict[str, str] | None = None,
 ) -> Dict[str, Any]:
     chosen_backend = str(secret_backend or "auto").strip().lower() or "auto"
     if chosen_backend == "auto":
         chosen_backend = default_secret_backend()
     home = resolve_home()
     refs: Dict[str, str] = {}
+    inline = {str(key): str(value or "").strip() for key, value in dict(inline_values or {}).items()}
 
     def remember(ref_key: str, *, secret_name: str, raw_value: str, env_name: str | None = None) -> str | None:
         value = str(raw_value or "").strip()
@@ -272,7 +476,7 @@ def _materialize_secret_refs(
             ref = remember(
                 f"{section_name}.dsn",
                 secret_name=secret_name,
-                raw_value=os.environ.get(env_name, ""),
+                raw_value=inline.get(f"{section_name}.dsn") or os.environ.get(env_name, ""),
                 env_name=env_name,
             )
             if ref:
@@ -285,7 +489,7 @@ def _materialize_secret_refs(
         ref = remember(
             "position_backend.token",
             secret_name="position_backend_token",
-            raw_value=os.environ.get(token_env, ""),
+            raw_value=inline.get("position_backend.token") or os.environ.get(token_env, ""),
             env_name=token_env,
         )
         if ref:
@@ -299,7 +503,7 @@ def _materialize_secret_refs(
         ref = remember(
             f"agent_runtime.{default_profile}.api_key",
             secret_name=f"runtime_{default_profile}_api_key",
-            raw_value=os.environ.get(env_key, ""),
+            raw_value=inline.get(f"agent_runtime.{default_profile}.api_key") or os.environ.get(env_key, ""),
             env_name=env_key,
         )
         if ref:
@@ -314,7 +518,7 @@ def _materialize_secret_refs(
         ref = remember(
             f"notifier.{field_name}",
             secret_name=secret_name,
-            raw_value=os.environ.get(env_name, ""),
+            raw_value=inline.get(f"notifier.{field_name}") or os.environ.get(env_name, ""),
             env_name=env_name,
         )
         if ref:
@@ -376,14 +580,17 @@ def onboard_runtime(
     program_path: Path,
     data_sources_path: Path,
     runtime_root: Path | None = None,
+    flow: str | None = None,
     profile_name: str | None = None,
     provider_mode: str | None = None,
     model: str | None = None,
     base_url: str | None = None,
     env_key: str | None = None,
+    runtime_api_key: str | None = None,
     oss_provider: str | None = None,
     notifier_secret_env_path: str | None = None,
     secret_backend: str | None = None,
+    clear_secret_refs: bool = False,
     interactive: bool = False,
     asset_label: str | None = None,
     price_symbol: str | None = None,
@@ -394,21 +601,44 @@ def onboard_runtime(
     put_structure_label: str | None = None,
     call_structure_label: str | None = None,
     alpha_lab_root: str | None = None,
+    alpha_lab_enabled: bool | None = None,
+    market_core_dsn_env: str | None = None,
+    market_core_dsn: str | None = None,
+    market_indicator_dsn_env: str | None = None,
+    market_indicator_dsn: str | None = None,
+    macro_enabled: bool | None = None,
+    macro_dsn_env: str | None = None,
+    macro_dsn: str | None = None,
+    options_enabled: bool | None = None,
+    options_dsn_env: str | None = None,
+    options_dsn: str | None = None,
+    options_health_json_path: str | None = None,
+    position_backend_enabled: bool | None = None,
+    position_backend_base_url: str | None = None,
+    position_backend_token_env: str | None = None,
+    position_backend_token: str | None = None,
 ) -> Dict[str, Any]:
     resolved_runtime_root = _runtime_root(program_path, explicit_root=runtime_root)
     asset_root = _asset_root(resolved_runtime_root)
+    selected_flow = str(flow or "quickstart").strip().lower() or "quickstart"
     program_example = asset_root / "ops" / "confinia" / "config" / "program.example.toml"
     data_sources_example = asset_root / "ops" / "confinia" / "config" / "data_sources.example.toml"
     shared_env_path = program_path.parent / "runtime.env"
-    secret_file_path = resolve_home().secrets_env_path
+    secret_file_path = program_path.parent / "secrets.env"
 
     raw_program = _load_or_template(program_path, program_example)
     raw_data_sources = _load_or_template(data_sources_path, data_sources_example)
+    _ensure_runtime_assets(
+        runtime_root=resolved_runtime_root,
+        asset_root=asset_root,
+        alpha_lab_root=(Path(str(alpha_lab_root)).expanduser().resolve() if alpha_lab_root else (resolved_runtime_root / "alpha-lab")),
+    )
     _normalize_program_seed(
         raw_program,
         runtime_root=resolved_runtime_root,
         data_sources_path=data_sources_path,
     )
+    _apply_onboarding_flow_defaults(raw_program, flow=selected_flow)
 
     chosen_profile = str(profile_name or raw_program.get("agent_runtime", {}).get("default_profile") or "openai_auth").strip()
     chosen_mode = str(provider_mode or ((raw_program.get("agent_runtime", {}).get("profiles", {}) or {}).get(chosen_profile, {}) or {}).get("provider_mode") or "openai_auth").strip()
@@ -514,6 +744,9 @@ def onboard_runtime(
     elif bool(alpha_lab_cfg.get("enabled", False)):
         alpha_lab_root = str(default_alpha_lab_root)
 
+    if price_symbol not in (None, "") and asset_label in (None, ""):
+        asset_label = _derive_asset_label(str(price_symbol), fallback=str(domain_cfg.get("asset_label") or "PRIMARY"))
+
     for key, value in {
         "asset_label": asset_label,
         "price_symbol": price_symbol,
@@ -526,6 +759,38 @@ def onboard_runtime(
     }.items():
         if value not in (None, ""):
             domain_cfg[key] = str(value)
+
+    if market_core_dsn_env not in (None, ""):
+        market_core["dsn_env"] = str(market_core_dsn_env)
+    if market_indicator_dsn_env not in (None, ""):
+        market_indicator["dsn_env"] = str(market_indicator_dsn_env)
+
+    if macro_enabled is not None:
+        macro["enabled"] = bool(macro_enabled)
+        macro["required"] = bool(macro_enabled)
+    if macro_dsn_env not in (None, ""):
+        macro["dsn_env"] = str(macro_dsn_env)
+
+    if options_enabled is not None:
+        options["enabled"] = bool(options_enabled)
+        options["required"] = bool(options_enabled)
+    if options_dsn_env not in (None, ""):
+        options["dsn_env"] = str(options_dsn_env)
+    if options_health_json_path not in (None, ""):
+        options["health_json_path"] = str(options_health_json_path)
+
+    if position_backend_enabled is not None:
+        position_backend["enabled"] = bool(position_backend_enabled)
+        position_backend["required"] = bool(position_backend_enabled)
+    if position_backend_base_url not in (None, ""):
+        position_backend["base_url"] = str(position_backend_base_url)
+    if position_backend_token_env not in (None, ""):
+        position_backend["token_env"] = str(position_backend_token_env)
+
+    if alpha_lab_enabled is not None:
+        alpha_lab_cfg["enabled"] = bool(alpha_lab_enabled)
+        if not alpha_lab_enabled:
+            alpha_lab_root = None
 
     # Rebuild derived ids after any overrides.
     raw_program["data"] = program_data
@@ -579,6 +844,8 @@ def onboard_runtime(
     agent_runtime.setdefault("role_profiles", {})
     agent_runtime.setdefault("control", {"host": "127.0.0.1", "port": 8765, "open_browser": True})
     raw_program["agent_runtime"] = agent_runtime
+    if clear_secret_refs:
+        _clear_secret_refs(raw_program, raw_data_sources, profile_name=chosen_profile)
 
     notifier = dict(raw_program.get("notifier") or {})
     notifier_path = Path(str(notifier_secret_env_path or secret_file_path)).expanduser()
@@ -616,14 +883,32 @@ def onboard_runtime(
     else:
         alpha_lab_cfg["enabled"] = False
         raw_data_sources["alpha_lab"] = alpha_lab_cfg
+        _set_guardian_service(
+            raw_program,
+            name="alpha_lab",
+            values={
+                "name": "alpha_lab",
+                "enabled": False,
+                "mode": "file_json",
+            },
+        )
 
     program_path.parent.mkdir(parents=True, exist_ok=True)
     data_sources_path.parent.mkdir(parents=True, exist_ok=True)
+    inline_secret_values = {
+        "market_core.dsn": str(market_core_dsn or ""),
+        "market_indicator.dsn": str(market_indicator_dsn or ""),
+        "macro.dsn": str(macro_dsn or ""),
+        "options.dsn": str(options_dsn or ""),
+        "position_backend.token": str(position_backend_token or ""),
+        f"agent_runtime.{chosen_profile}.api_key": str(runtime_api_key or ""),
+    }
     secret_manifest = _materialize_secret_refs(
         raw_program=raw_program,
         raw_data_sources=raw_data_sources,
         secret_backend=str(secret_backend or "auto"),
         secret_file_path=notifier_path,
+        inline_values=inline_secret_values,
     )
     program_path.write_text(render_toml_document(raw_program), encoding="utf-8")
     data_sources_path.write_text(render_toml_document(raw_data_sources), encoding="utf-8")
@@ -662,6 +947,7 @@ def onboard_runtime(
         "data_sources_path": str(data_sources_path),
         "runtime_root": str(resolved_runtime_root),
         "runtime_env_path": str(shared_env_path),
+        "flow": selected_flow,
         "runtime_profile": chosen_profile,
         "provider_mode": chosen_mode,
         "runtime_health": health,
@@ -677,3 +963,432 @@ def onboard_runtime(
         "secret_backend": secret_manifest["backend"],
         "alpha_lab_runtime": alpha_lab_runtime,
     }
+
+
+def _symbol_validator(value: str) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return "A symbol is required."
+    if not any(ch.isalnum() for ch in text):
+        return "Enter a symbol like BTC-USD."
+    return None
+
+
+def _url_validator(value: str) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return "A URL is required."
+    if "://" not in text:
+        return "Enter a full URL like http://127.0.0.1:8080."
+    return None
+
+
+def _profile_name_for_provider(
+    *,
+    selected_provider: str,
+    current_profile_name: str,
+    current_provider_mode: str,
+) -> str:
+    if selected_provider == "openai_auth" and current_provider_mode == "openai_auth" and current_profile_name:
+        return current_profile_name
+    if selected_provider == "openai_compatible" and current_provider_mode == "openai_compatible" and current_profile_name:
+        return current_profile_name
+    if selected_provider == "local_ollama" and current_provider_mode == "oss" and current_profile_name:
+        return current_profile_name
+    if selected_provider == "openai_compatible":
+        return "gateway"
+    if selected_provider == "local_ollama":
+        return "local_ollama"
+    return "openai_auth"
+
+
+def _data_footprint_value(*, macro_enabled: bool, options_enabled: bool) -> str:
+    if options_enabled:
+        return "core_macro_options"
+    if macro_enabled:
+        return "core_macro"
+    return "core_only"
+
+
+def _existing_secret_mode(
+    *,
+    raw_program: Dict[str, Any],
+    raw_data_sources: Dict[str, Any],
+    profile_name: str,
+) -> str:
+    for section_name in ("market_core", "market_indicator", "macro", "options"):
+        if str((raw_data_sources.get(section_name) or {}).get("dsn_secret_ref") or "").strip():
+            return "secure"
+    if str((raw_data_sources.get("position_backend") or {}).get("token_secret_ref") or "").strip():
+        return "secure"
+    profile = (((raw_program.get("agent_runtime") or {}).get("profiles") or {}).get(profile_name) or {})
+    if str(profile.get("api_key_secret_ref") or "").strip():
+        return "secure"
+    return "env"
+
+
+def run_onboarding_wizard(
+    *,
+    program_path: Path,
+    data_sources_path: Path,
+    runtime_root: Path | None = None,
+    flow: str | None = None,
+    prompter: OnboardingPrompter | None = None,
+) -> Dict[str, Any]:
+    wizard = prompter or OnboardingPrompter()
+    resolved_runtime_root = _runtime_root(program_path, explicit_root=runtime_root)
+    asset_root = _asset_root(resolved_runtime_root)
+    program_example = asset_root / "ops" / "confinia" / "config" / "program.example.toml"
+    data_sources_example = asset_root / "ops" / "confinia" / "config" / "data_sources.example.toml"
+    raw_program = _load_or_template(program_path, program_example)
+    raw_data_sources = _load_or_template(data_sources_path, data_sources_example)
+    _normalize_program_seed(
+        raw_program,
+        runtime_root=resolved_runtime_root,
+        data_sources_path=data_sources_path,
+    )
+
+    current_profile_name = str((raw_program.get("agent_runtime") or {}).get("default_profile") or "openai_auth").strip() or "openai_auth"
+    current_profile = (((raw_program.get("agent_runtime") or {}).get("profiles") or {}).get(current_profile_name) or {})
+    current_provider_mode = str(current_profile.get("provider_mode") or "openai_auth").strip() or "openai_auth"
+    domain_cfg = build_domain_profile(raw_program=raw_program, raw_data_sources=raw_data_sources)
+    existing_config = program_path.exists() or data_sources_path.exists()
+
+    wizard.note(
+        "Confinia onboarding writes a real supervised desk runtime: configs, domain overlays, alpha-lab wiring, and secret refs.",
+        "Confinia Onboard",
+    )
+    if existing_config:
+        wizard.note(
+            "\n".join(
+                [
+                f"Program config: {program_path}",
+                f"Data sources:  {data_sources_path}",
+                "",
+                "Existing values are used as defaults. Blank secret prompts keep current stored secrets.",
+                ]
+            ),
+            "Existing Config",
+        )
+
+    selected_flow = str(flow or "").strip().lower()
+    if selected_flow not in {"quickstart", "advanced"}:
+        selected_flow = wizard.select(
+            "Setup mode",
+            options=[
+                MenuOption(
+                    "quickstart",
+                    "Quickstart",
+                    "Recommended. Keeps the real desk but disables advanced daemons and quant engineering until after first success.",
+                ),
+                MenuOption(
+                    "advanced",
+                    "Advanced",
+                    "Expose more knobs and keep more of the example runtime shape intact.",
+                ),
+            ],
+            default="quickstart",
+        )
+
+    selected_provider = wizard.select(
+        "Runtime provider",
+        options=[
+            MenuOption("openai_auth", "OpenAI Auth", "Recommended. Uses the built-in Codex/OpenAI auth flow."),
+            MenuOption("openai_compatible", "OpenAI-Compatible", "Use a custom Responses-compatible base URL and API key."),
+            *(
+                [MenuOption("local_ollama", "Local Ollama", "Advanced. Uses a local OSS model via Ollama.")]
+                if selected_flow == "advanced"
+                else []
+            ),
+        ],
+        default="openai_auth" if current_provider_mode == "openai_auth" else (
+            "openai_compatible" if current_provider_mode == "openai_compatible" else "openai_auth"
+        ),
+    )
+    profile_name = _profile_name_for_provider(
+        selected_provider=selected_provider,
+        current_profile_name=current_profile_name,
+        current_provider_mode=current_provider_mode,
+    )
+    credential_mode = wizard.select(
+        "Credential source",
+        options=[
+            MenuOption("secure", "Secure local store", "Recommended. Stores secrets via Confinia secret refs."),
+            MenuOption("env", "Existing environment variables", "Reference env var names instead of storing values."),
+        ],
+        default=(
+            _existing_secret_mode(raw_program=raw_program, raw_data_sources=raw_data_sources, profile_name=profile_name)
+            if existing_config
+            else "secure"
+        ),
+    )
+
+    market_core = dict(raw_data_sources.get("market_core") or {})
+    market_indicator = dict(raw_data_sources.get("market_indicator") or {})
+    macro = dict(raw_data_sources.get("macro") or {})
+    options = dict(raw_data_sources.get("options") or {})
+    position_backend = dict(raw_data_sources.get("position_backend") or {})
+    alpha_lab_cfg = dict(raw_data_sources.get("alpha_lab") or {})
+
+    default_symbol = str(domain_cfg.get("price_symbol") or "").strip()
+    if default_symbol == "PRIMARY-USD" and not existing_config:
+        default_symbol = ""
+    price_symbol = wizard.text(
+        "Primary market symbol",
+        default=default_symbol,
+        validator=_symbol_validator,
+    )
+
+    default_asset_label = str(domain_cfg.get("asset_label") or "").strip()
+    derived_asset_label = _derive_asset_label(price_symbol, fallback=default_asset_label or "PRIMARY")
+    asset_label = (
+        wizard.text("Primary asset label", default=derived_asset_label)
+        if selected_flow == "advanced"
+        else derived_asset_label
+    )
+
+    footprint = wizard.select(
+        "Evidence footprint",
+        options=[
+            MenuOption("core_only", "Market + indicators", "Smallest viable research packet."),
+            MenuOption("core_macro", "Market + indicators + macro", "Adds macro context."),
+            MenuOption("core_macro_options", "Market + indicators + macro + options", "Fuller packet if you have the data."),
+        ],
+        default=_data_footprint_value(
+            macro_enabled=bool(macro.get("enabled", False)),
+            options_enabled=bool(options.get("enabled", False)),
+        ),
+    )
+    macro_enabled = footprint in {"core_macro", "core_macro_options"}
+    options_enabled = footprint == "core_macro_options"
+    position_backend_enabled = wizard.confirm(
+        "Enable external position backend?",
+        default=bool(position_backend.get("enabled", False)),
+    )
+
+    alpha_lab_default = bool(alpha_lab_cfg.get("enabled", False)) or (asset_root / "alpha-lab" / "config" / "alpha_lab.toml").exists()
+    alpha_lab_enabled = (
+        wizard.confirm("Enable alpha-lab integration?", default=alpha_lab_default)
+        if selected_flow == "advanced"
+        else alpha_lab_default
+    )
+    alpha_lab_root = None
+    if alpha_lab_enabled and selected_flow == "advanced":
+        alpha_lab_root = wizard.text(
+            "Alpha-lab runtime root",
+            default=str((resolved_runtime_root / "alpha-lab").resolve()),
+        )
+
+    model = None
+    base_url = None
+    env_key = None
+    runtime_api_key = None
+    oss_provider = None
+    if selected_provider == "openai_auth":
+        if selected_flow == "advanced":
+            model = wizard.select(
+                "Default model",
+                options=[
+                    MenuOption("gpt-5.4", "gpt-5.4", "Recommended."),
+                    MenuOption("gpt-5.4-mini", "gpt-5.4-mini", "Lower cost / smaller."),
+                ],
+                default=str(current_profile.get("model") or "gpt-5.4"),
+            )
+        else:
+            model = str(current_profile.get("model") or "gpt-5.4")
+    elif selected_provider == "openai_compatible":
+        base_url = wizard.text(
+            "Provider base URL",
+            default=str(current_profile.get("base_url") or "http://127.0.0.1:4000/v1"),
+            validator=_url_validator,
+        )
+        env_key = wizard.text(
+            "API key env var name",
+            default=str(current_profile.get("env_key") or "OPENAI_API_KEY"),
+        )
+        model = wizard.text(
+            "Default model",
+            default=str(current_profile.get("model") or "openai/gpt-5.4"),
+        )
+        if credential_mode == "secure":
+            runtime_api_key = wizard.secret(
+                "Provider API key (leave blank to keep current)",
+                allow_blank=bool(str(current_profile.get("api_key_secret_ref") or "").strip()),
+            )
+    else:
+        oss_provider = "ollama"
+        base_url = wizard.text(
+            "Ollama base URL",
+            default=str(current_profile.get("base_url") or "http://127.0.0.1:11434"),
+            validator=_url_validator,
+        )
+        model = wizard.text(
+            "Default model",
+            default=str(current_profile.get("model") or "qwen3-coder"),
+        )
+
+    market_core_dsn_env = str(market_core.get("dsn_env") or "CONFINIA_MARKET_CORE_DSN")
+    market_indicator_dsn_env = str(market_indicator.get("dsn_env") or "CONFINIA_MARKET_INDICATOR_DSN")
+    macro_dsn_env = str(macro.get("dsn_env") or "CONFINIA_MACRO_DSN")
+    options_dsn_env = str(options.get("dsn_env") or "CONFINIA_OPTIONS_DSN")
+    position_backend_token_env = str(position_backend.get("token_env") or "CONFINIA_POSITION_BACKEND_TOKEN")
+    market_core_dsn = None
+    market_indicator_dsn = None
+    macro_dsn = None
+    options_dsn = None
+    position_backend_token = None
+    position_backend_base_url = None
+
+    if credential_mode == "env":
+        market_core_dsn_env = wizard.text("Market core DSN env var", default=market_core_dsn_env)
+        market_indicator_dsn_env = wizard.text("Indicator/context DSN env var", default=market_indicator_dsn_env)
+        if macro_enabled:
+            macro_dsn_env = wizard.text("Macro DSN env var", default=macro_dsn_env)
+        if options_enabled:
+            options_dsn_env = wizard.text("Options DSN env var", default=options_dsn_env)
+        if position_backend_enabled:
+            position_backend_token_env = wizard.text(
+                "Position backend token env var",
+                default=position_backend_token_env,
+            )
+    else:
+        market_core_dsn = wizard.secret(
+            "Market core DSN (leave blank to keep current)",
+            allow_blank=bool(str(market_core.get("dsn_secret_ref") or "").strip()),
+        )
+        market_indicator_dsn = wizard.secret(
+            "Indicator/context DSN (leave blank to keep current)",
+            allow_blank=bool(str(market_indicator.get("dsn_secret_ref") or "").strip()),
+        )
+        if macro_enabled:
+            macro_dsn = wizard.secret(
+                "Macro DSN (leave blank to keep current)",
+                allow_blank=bool(str(macro.get("dsn_secret_ref") or "").strip()),
+            )
+        if options_enabled:
+            options_dsn = wizard.secret(
+                "Options DSN (leave blank to keep current)",
+                allow_blank=bool(str(options.get("dsn_secret_ref") or "").strip()),
+            )
+
+    if position_backend_enabled:
+        position_backend_base_url = wizard.text(
+            "Position backend base URL",
+            default=str(position_backend.get("base_url") or "http://127.0.0.1:8080"),
+            validator=_url_validator,
+        )
+        if credential_mode == "secure":
+            position_backend_token = wizard.secret(
+                "Position backend token (leave blank to keep current)",
+                allow_blank=bool(str(position_backend.get("token_secret_ref") or "").strip()),
+            )
+
+    return onboard_runtime(
+        program_path=program_path,
+        data_sources_path=data_sources_path,
+        runtime_root=resolved_runtime_root,
+        flow=selected_flow,
+        profile_name=profile_name,
+        provider_mode="oss" if selected_provider == "local_ollama" else selected_provider,
+        model=model,
+        base_url=base_url,
+        env_key=env_key,
+        runtime_api_key=runtime_api_key,
+        oss_provider=oss_provider,
+        secret_backend="env" if credential_mode == "env" else "file",
+        clear_secret_refs=credential_mode == "env",
+        asset_label=asset_label,
+        price_symbol=price_symbol,
+        alpha_lab_root=alpha_lab_root,
+        alpha_lab_enabled=alpha_lab_enabled,
+        market_core_dsn_env=market_core_dsn_env,
+        market_core_dsn=market_core_dsn,
+        market_indicator_dsn_env=market_indicator_dsn_env,
+        market_indicator_dsn=market_indicator_dsn,
+        macro_enabled=macro_enabled,
+        macro_dsn_env=macro_dsn_env,
+        macro_dsn=macro_dsn,
+        options_enabled=options_enabled,
+        options_dsn_env=options_dsn_env,
+        options_dsn=options_dsn,
+        options_health_json_path=str(options.get("health_json_path") or ""),
+        position_backend_enabled=position_backend_enabled,
+        position_backend_base_url=position_backend_base_url,
+        position_backend_token_env=position_backend_token_env,
+        position_backend_token=position_backend_token,
+    )
+
+
+def render_onboarding_summary(payload: Dict[str, Any]) -> str:
+    managed_install = infer_install_root() is not None
+    alpha_lab_run_cmd = (
+        f"alpha-lab run-once --config {payload.get('alpha_lab_runtime', {}).get('config_path')}"
+        if managed_install
+        else f"uv run --directory alpha-lab alpha-lab run-once --config {payload.get('alpha_lab_runtime', {}).get('config_path')}"
+    )
+    preflight_cmd = (
+        f"confinia preflight --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+        if managed_install
+        else f"uv run confinia preflight --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+    )
+    cycle_cmd = (
+        f"confinia run cycle --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+        if managed_install
+        else f"uv run confinia run cycle --program {payload.get('program_path')} --data-sources {payload.get('data_sources_path')}"
+    )
+    runtime_health = dict(payload.get("runtime_health") or {})
+    profiles = list(runtime_health.get("profiles") or [])
+    profile_row = next(
+        (row for row in profiles if str(row.get("profile_name") or "") == str(payload.get("runtime_profile") or "")),
+        None,
+    )
+    lines = [
+        "Confinia onboarding complete",
+        "",
+        f"Flow: {payload.get('flow') or '-'}",
+        f"Program config: {payload.get('program_path') or '-'}",
+        f"Data sources:   {payload.get('data_sources_path') or '-'}",
+        f"Runtime root:   {payload.get('runtime_root') or '-'}",
+        f"Profile:        {payload.get('runtime_profile') or '-'}",
+        f"Provider mode:  {payload.get('provider_mode') or '-'}",
+    ]
+    if profile_row:
+        lines.append(
+            "Runtime health: "
+            f"{'ok' if profile_row.get('ok') else 'needs attention'}"
+            + (
+                f" | model={profile_row.get('model') or '-'}"
+                if profile_row.get("model") is not None
+                else ""
+            )
+        )
+    if payload.get("alpha_lab_runtime"):
+        lines.append(f"Alpha-lab config: {payload['alpha_lab_runtime'].get('config_path') or '-'}")
+    missing_envs = [str(item) for item in list(payload.get("missing_envs") or []) if str(item).strip()]
+    if missing_envs:
+        lines.extend(
+            [
+                "",
+                "Missing environment variables:",
+                *[f"- {item}" for item in missing_envs],
+            ]
+        )
+    lines.extend(["", "Next:"])
+    if str(payload.get("provider_mode") or "") == "openai_auth":
+        lines.append("- Authenticate the runtime profile if needed: `codex login`")
+    if payload.get("alpha_lab_runtime"):
+        lines.append(
+            "- Run alpha-lab once: "
+            f"`{alpha_lab_run_cmd}`"
+        )
+    lines.append(
+        "- Validate the desk runtime: "
+        f"`{preflight_cmd}`"
+    )
+    lines.append(
+        "- Run one Confinia cycle: "
+        f"`{cycle_cmd}`"
+    )
+    if payload.get("ready_for_preflight"):
+        lines.append("- The generated config is ready for preflight.")
+    return "\n".join(lines).rstrip()

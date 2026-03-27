@@ -165,7 +165,30 @@ Confinia is not aimed at:
 
 The stack assumes real evidence surfaces and real operating discipline. That is part of the design.
 
-## Quickstart
+## Quick Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bamhann/confinia/main/scripts/install.sh | bash
+```
+
+Works on Linux, macOS, and WSL2. The installer bootstraps `uv`, installs Python 3.11 if needed, clones a managed Confinia checkout, installs both `confinia` and `alpha-lab`, and leaves you at the guided onboarding flow.
+
+`git` must already be installed. Native Windows is not supported; use WSL2.
+
+After installation:
+
+```bash
+source ~/.zshrc   # or: source ~/.bashrc
+confinia onboard
+```
+
+Managed installs can be refreshed later with:
+
+```bash
+confinia update
+```
+
+## Quickstart From Repo
 
 Approach the repo in this order:
 
@@ -182,41 +205,26 @@ uv sync
 (cd alpha-lab && uv sync)
 ```
 
-Seed runtime configuration from the shipped examples:
+Run the guided onboarding flow:
 
 ```bash
-cp ops/confinia/config/program.example.toml ops/confinia/config/program.toml
-cp ops/confinia/config/data_sources.example.toml ops/confinia/config/data_sources.toml
+uv run confinia onboard
 ```
 
-Fill in the real DSNs, runtime roots, prompt-policy choices, and quant-engineering target-repo paths, then validate the runtime:
+The wizard writes `program.toml`, `data_sources.toml`, the runtime env, domain overlays, alpha-lab wiring, and secret refs. It keeps the quickstart path focused on a single supervised desk runtime rather than the full deployment surface.
+
+The onboarding summary prints the exact alpha-lab, preflight, and cycle commands for the generated paths. With the managed defaults, the next steps are:
 
 ```bash
-uv run confinia preflight \
-  --program ops/confinia/config/program.toml \
-  --data-sources ops/confinia/config/data_sources.toml
-```
-
-Run alpha-lab once:
-
-```bash
-uv run --directory alpha-lab alpha-lab run-once \
-  --config alpha-lab/config/alpha_lab.toml
-```
-
-Run one Confinia cycle:
-
-```bash
-uv run confinia run cycle \
-  --program ops/confinia/config/program.toml \
-  --data-sources ops/confinia/config/data_sources.toml
+uv run confinia preflight
+uv run confinia run cycle
 ```
 
 Open the control surface or publish the site payloads:
 
 ```bash
-uv run confinia control --program ops/confinia/config/program.toml
-uv run confinia publish --program ops/confinia/config/program.toml
+uv run confinia control
+uv run confinia publish
 ```
 
 ## Tests

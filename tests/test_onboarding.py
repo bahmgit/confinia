@@ -1,10 +1,12 @@
+from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from confinia.config import load_program
-from confinia.onboarding import onboard_runtime
+from confinia.cli import main
+from confinia.config import load_data_sources, load_program
+from confinia.onboarding import OnboardingPrompter, onboard_runtime, render_onboarding_summary, run_onboarding_wizard
 
 
 class OnboardingTests(unittest.TestCase):
@@ -63,6 +65,121 @@ class OnboardingTests(unittest.TestCase):
             self.assertEqual(profile["base_url"], "http://127.0.0.1:4000/v1")
             self.assertEqual(profile["env_key"], "LITELLM_API_KEY")
             self.assertEqual(profile["wire_api"], "responses")
+
+    def test_run_onboarding_wizard_quickstart_seeds_runtime_assets_and_secret_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            program_path = root / "ops" / "confinia" / "config" / "program.toml"
+            data_sources_path = root / "ops" / "confinia" / "config" / "data_sources.toml"
+            answers = iter([
+                "",
+                "1",
+                "BTC-USD",
+                "1",
+                "",
+            ])
+            secrets = iter([
+                "postgres://market-core",
+                "postgres://indicator-context",
+            ])
+            prompter = OnboardingPrompter(
+                input_fn=lambda _prompt: next(answers),
+                secret_input_fn=lambda _prompt: next(secrets),
+                output_fn=lambda _line: None,
+            )
+            with patch("confinia.onboarding.runtime_health", return_value={"ok": True, "profiles": [{"profile_name": "openai_auth", "ok": True, "model": "gpt-5.4"}]}), \
+                patch("confinia.onboarding.default_secret_backend", return_value="keychain"):
+                payload = run_onboarding_wizard(
+                    program_path=program_path,
+                    data_sources_path=data_sources_path,
+                    runtime_root=root,
+                    flow="quickstart",
+                    prompter=prompter,
+                )
+            program = load_program(program_path)
+            data_sources = load_data_sources(data_sources_path)
+            self.assertEqual(payload["flow"], "quickstart")
+            self.assertEqual(program.domain["asset_label"], "BTC")
+            self.assertEqual(program.agent_runtime["default_profile"], "openai_auth")
+            self.assertFalse(program.guardian["enabled"])
+            self.assertFalse(program.frontier["enabled"])
+            self.assertFalse(program.research_jobs["enabled"])
+            self.assertFalse(program.quant_engineering["enabled"])
+            self.assertEqual(data_sources.market_core["symbol"], "BTC-USD")
+            self.assertEqual(data_sources.market_indicator["symbol"], "BTC-USD")
+            self.assertFalse(data_sources.macro["enabled"])
+            self.assertFalse(data_sources.options["enabled"])
+            self.assertTrue(str(data_sources.market_core.get("dsn_secret_ref") or "").startswith("file:"))
+            self.assertTrue(str(data_sources.market_indicator.get("dsn_secret_ref") or "").startswith("file:"))
+            self.assertTrue((root / "ops" / "confinia" / "config" / "codex_policy.toml").exists())
+            self.assertTrue((root / "alpha-lab" / "config" / "alpha_lab.toml").exists())
+            summary = render_onboarding_summary(payload)
+            self.assertIn("confinia preflight", summary)
+            self.assertIn("confinia run cycle", summary)
+
+    def test_cli_onboard_command_runs_wizard_and_prints_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            program_path = root / "ops" / "confinia" / "config" / "program.toml"
+            data_sources_path = root / "ops" / "confinia" / "config" / "data_sources.toml"
+            stdout = StringIO()
+            input_answers = iter([
+                "",
+                "1",
+                "ETH-USD",
+                "1",
+                "",
+            ])
+            secret_answers = iter([
+                "postgres://market-core",
+                "postgres://indicator-context",
+            ])
+            with patch("confinia.onboarding.runtime_health", return_value={"ok": True, "profiles": [{"profile_name": "openai_auth", "ok": True, "model": "gpt-5.4"}]}), \
+                patch("confinia.onboarding.default_secret_backend", return_value="keychain"), \
+                patch("builtins.input", side_effect=lambda _prompt="": next(input_answers)), \
+                patch("confinia.onboarding.getpass", side_effect=lambda _prompt="": next(secret_answers)), \
+                patch("sys.argv", [
+                    "confinia",
+                    "onboard",
+                    "--program",
+                    str(program_path),
+                    "--data-sources",
+                    str(data_sources_path),
+                    "--runtime-root",
+                    str(root),
+                    "--flow",
+                    "quickstart",
+                ]), \
+                patch("sys.stdout", stdout):
+                main()
+            output = stdout.getvalue()
+            self.assertIn("Confinia onboarding complete", output)
+            self.assertIn(str(program_path), output)
+            self.assertTrue(program_path.exists())
+            self.assertTrue(data_sources_path.exists())
+
+    def test_render_onboarding_summary_uses_managed_install_commands_when_available(self) -> None:
+        payload = {
+            "flow": "quickstart",
+            "program_path": "/tmp/program.toml",
+            "data_sources_path": "/tmp/data_sources.toml",
+            "runtime_root": "/tmp/runtime",
+            "runtime_profile": "openai_auth",
+            "provider_mode": "openai_auth",
+            "runtime_health": {
+                "profiles": [
+                    {"profile_name": "openai_auth", "ok": True, "model": "gpt-5.4"},
+                ]
+            },
+            "alpha_lab_runtime": {"config_path": "/tmp/alpha_lab.toml"},
+            "ready_for_preflight": True,
+        }
+        with patch("confinia.onboarding.infer_install_root", return_value=Path("/tmp/install")):
+            summary = render_onboarding_summary(payload)
+        self.assertIn("`alpha-lab run-once --config /tmp/alpha_lab.toml`", summary)
+        self.assertIn("`confinia preflight --program /tmp/program.toml --data-sources /tmp/data_sources.toml`", summary)
+        self.assertIn("`confinia run cycle --program /tmp/program.toml --data-sources /tmp/data_sources.toml`", summary)
+        self.assertNotIn("uv run confinia", summary)
 
 
 if __name__ == "__main__":
