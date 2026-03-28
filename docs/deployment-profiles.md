@@ -33,6 +33,7 @@ The materializer writes:
 - the matching alpha-lab config
 
 It also aligns alpha-lab paths and local runtime roots so the three configs agree on where runtime artifacts live.
+For `reference_live`, that alignment preserves the stricter managed assumptions. Fresh materializations will still report missing DSNs and inactive services until you wire the real deployment environment.
 
 ## Why This Matters
 

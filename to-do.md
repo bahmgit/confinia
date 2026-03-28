@@ -90,3 +90,8 @@ Quality bar: lean, production-grade, fully tested, no placeholders, no decorativ
 - [x] Fixed custom `profiles init` runtime seeding so non-default runtime roots get a self-contained asset tree.
 - [x] Added coverage for profiles, diagnostics, alpha-lab provider behavior, and custom profile initialization.
 - [x] Validated with `uv run pytest -q` (`176 passed`), `uv run --directory alpha-lab pytest -q` (`28 passed`), demo alpha-lab run, demo doctor, demo profile init, Docker Compose config validation, and expected demo preflight failure on missing local Ollama runtime.
+- [x] Ran a second OSS-facing soak on materialized temp profiles: demo alpha-lab run, demo doctor/preflight, and a completed `confinia run cycle` against a temp runtime root with source-tree writes avoided.
+- [x] Fixed alpha-lab demo profile materialization so temp-root `policy_input_json_path` resolves against the alpha-lab root contract instead of an invalid `runtime/alpha-lab/ops/...` path.
+- [x] Tightened docs around profile-aware alpha-lab configs, onboarding/runtime rendering behavior, and the expected first-run posture of `reference_live`.
+- [x] Verified `reference_live` profile materialization preserves strict DSN/service expectations instead of pretending to be first-run healthy.
+- [x] Attempted the container demo path; Compose config validates, but full container execution is blocked in this environment because the Docker daemon is not running.

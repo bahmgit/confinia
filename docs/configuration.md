@@ -77,7 +77,7 @@ It configures:
 
 Use this file when the evidence surface itself should change.
 
-## `alpha-lab.toml`
+## `alpha_lab.<profile>.toml`
 
 This is the deterministic empirical contract.
 
@@ -91,7 +91,7 @@ It configures:
 - sequence-model settings,
 - output retention and publish limits.
 
-Use this file when the empirical substrate should behave differently, not when the desk should describe the same work differently.
+Use this file when the empirical substrate should behave differently, not when the desk should describe the same work differently. In practice that means either editing `alpha-lab/config/alpha_lab.<profile>.toml` in the repo or editing the materialized alpha-lab config written by `confinia profiles init`.
 
 ## Prompt And Schema Surfaces
 
@@ -152,7 +152,7 @@ When changing the stack:
 - change schemas when the output contract should change,
 - change `program.toml` when runtime behavior should change,
 - change `data_sources.toml` when evidence inputs should change,
-- change `alpha_lab.toml` when deterministic research behavior should change,
+- change the active alpha-lab profile config when deterministic research behavior should change,
 - change deployment policy or book state when supervised action policy should change.
 
 This division is not bureaucracy. It is what keeps the system explainable after it has evolved.

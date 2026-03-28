@@ -119,13 +119,21 @@ def _profile_paths(name: str, *, source_root: Path) -> Dict[str, Path]:
     }
 
 
-def _rewrite_repo_path(raw: Any, *, source_root: Path, runtime_root: Path, source_file: Path) -> str:
+def _rewrite_repo_path(
+    raw: Any,
+    *,
+    source_root: Path,
+    runtime_root: Path,
+    source_file: Path,
+    anchor_root: Path | None = None,
+) -> str:
     text = str(raw or "").strip()
     if not text:
         return ""
     path = Path(text).expanduser()
     if not path.is_absolute():
-        path = (source_file.parent / path).resolve()
+        base = source_file.parent if anchor_root is None else anchor_root.resolve()
+        path = (base / path).resolve()
     try:
         relative = path.relative_to(source_root)
     except ValueError:
@@ -216,6 +224,7 @@ def materialize_profile(
             source_root=source,
             runtime_root=runtime,
             source_file=source_paths["alpha_lab"],
+            anchor_root=source_paths["alpha_lab"].parent.parent,
         )
     raw_alpha_lab["data"] = alpha_data
 

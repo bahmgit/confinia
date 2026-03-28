@@ -2,6 +2,7 @@ from io import StringIO
 import os
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -85,6 +86,12 @@ class ProfileTests(unittest.TestCase):
             self.assertTrue((runtime_root / "ops" / "confinia" / "demo_data" / "confinia" / "market_snapshot.json").exists())
             self.assertTrue((alpha_lab_config_path.parent.parent / "config" / "alpha_lab.demo.toml").exists())
             self.assertTrue((alpha_lab_config_path.parent.parent / "var" / "control_plane" / "latest_lab.json").exists())
+            alpha_config = tomllib.loads(alpha_lab_config_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                alpha_config["data"]["policy_input_json_path"],
+                str((runtime_root / "ops" / "confinia" / "demo_data" / "alpha_lab" / "policy_input.json").resolve()),
+            )
+            self.assertTrue(Path(alpha_config["data"]["policy_input_json_path"]).exists())
 
 
 if __name__ == "__main__":

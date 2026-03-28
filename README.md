@@ -226,7 +226,7 @@ Run the guided onboarding flow:
 uv run confinia onboard
 ```
 
-The wizard writes `program.toml`, `data_sources.toml`, the runtime env, domain overlays, alpha-lab wiring, and secret refs. It keeps the quickstart path focused on a single supervised desk runtime rather than the full deployment surface.
+The wizard writes `program.toml`, `data_sources.toml`, the runtime env, aligned alpha-lab wiring, and secret refs. Domain-rendered prompt assets are then materialized automatically from the runtime config. It keeps the quickstart path focused on a single supervised desk runtime rather than the full deployment surface.
 
 The onboarding summary prints the exact alpha-lab, preflight, cycle, and optional notifier commands for the generated paths. With the managed defaults, the next steps are:
 
@@ -271,6 +271,7 @@ uv run confinia profiles init --name reference_live
 ```
 
 The profile materializer writes `program.toml`, `data_sources.toml`, and the matching alpha-lab config together so the three contracts stay aligned.
+`reference_live` is intentionally not first-run clean without real DSNs and service wiring; it preserves the stricter managed posture rather than pretending to be a local demo profile.
 
 ## Demo Path
 

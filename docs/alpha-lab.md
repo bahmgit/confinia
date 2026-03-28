@@ -180,11 +180,18 @@ That is why alpha-lab is central to Confinia. It is the measurement layer that l
 
 ## Commands
 
-Run alpha-lab once:
+Run alpha-lab once against the default repo profile:
 
 ```bash
 uv run --directory alpha-lab alpha-lab run-once \
   --config alpha-lab/config/alpha_lab.toml
+```
+
+Run alpha-lab once against the file-backed demo profile:
+
+```bash
+uv run --directory alpha-lab alpha-lab run-once \
+  --config alpha-lab/config/alpha_lab.demo.toml
 ```
 
 Run the alpha-lab daemon:
