@@ -1,0 +1,33 @@
+extends = "../local/data_sources.toml"
+
+[market_core]
+provider = "file_market"
+snapshot_json_path = "../../demo_data/confinia/market_snapshot.json"
+
+[market_indicator]
+provider = "file_indicator"
+snapshot_json_path = "../../demo_data/confinia/indicator_snapshot.json"
+
+[macro]
+provider = "file_macro"
+enabled = true
+snapshot_json_path = "../../demo_data/confinia/macro_snapshot.json"
+max_snapshot_age_ms = 31536000000
+
+[options]
+provider = "file_options"
+enabled = true
+snapshot_json_path = "../../demo_data/confinia/options_snapshot.json"
+max_snapshot_age_ms = 31536000000
+
+[alpha_lab]
+provider = "file_alpha_lab"
+latest_json_path = "../../demo_data/alpha_lab/latest_lab.json"
+latest_research_json_path = "../../demo_data/alpha_lab/latest_research.json"
+health_json_path = "../../demo_data/alpha_lab/health.json"
+max_snapshot_age_ms = 31536000000
+
+[position_backend]
+provider = "file_position_awareness"
+enabled = true
+awareness_json_path = "../../demo_data/confinia/position_awareness.json"

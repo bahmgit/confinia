@@ -1,0 +1,6 @@
+extends = "../../config/data_sources.example.toml"
+
+[alpha_lab]
+latest_json_path = "../../../../alpha-lab/var/control_plane/latest_lab.json"
+latest_research_json_path = "../../../../alpha-lab/var/control_plane/latest_research.json"
+health_json_path = "../../../../alpha-lab/var/control_plane/hl_alpha_lab_health.json"

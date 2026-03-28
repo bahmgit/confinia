@@ -52,8 +52,8 @@ _DOMAIN_DEFAULTS = {
     "put_structure_label": "primary_put_structure",
     "call_structure_label": "primary_call_structure",
     "macro_thesis_kind": "macro_context_thesis",
-    "generated_root": "ops/confinia/domain/generated",
-    "profile_path": "ops/confinia/domain/profile.toml",
+    "generated_root": "var/domain/generated",
+    "profile_path": "var/domain/profile.toml",
     "exchange_id": "primary",
     "position_backend_label": "Position Backend",
 }
@@ -105,8 +105,8 @@ def build_domain_profile(
     put_structure_label = _prefer_existing("put_structure_label", f"{asset_slug}_put_structure")
     call_structure_label = _prefer_existing("call_structure_label", f"{asset_slug}_call_structure")
     macro_thesis_kind = _prefer_existing("macro_thesis_kind", f"{asset_slug}_macro_thesis")
-    generated_root = str(existing.get("generated_root") or "ops/confinia/domain/generated").strip() or "ops/confinia/domain/generated"
-    profile_path = str(existing.get("profile_path") or "ops/confinia/domain/profile.toml").strip() or "ops/confinia/domain/profile.toml"
+    generated_root = str(existing.get("generated_root") or "var/domain/generated").strip() or "var/domain/generated"
+    profile_path = str(existing.get("profile_path") or "var/domain/profile.toml").strip() or "var/domain/profile.toml"
     exchange_id = str(existing.get("exchange_id") or "primary").strip() or "primary"
     position_backend_label = str(existing.get("position_backend_label") or "Position Backend").strip() or "Position Backend"
     return {

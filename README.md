@@ -248,6 +248,60 @@ uv run confinia services install notifier
 uv run confinia services start notifier
 ```
 
+## Deployment Profiles
+
+Confinia now ships three explicit deployment profiles instead of one implicit reference environment:
+
+- `demo`: file-backed sample data, seeded alpha-lab outputs, and local-safe runtime defaults.
+- `local`: safe OSS baseline for users wiring their own collectors and databases.
+- `reference_live`: the original reference deployment posture with the stricter runtime assumptions turned back on.
+
+List them from the CLI:
+
+```bash
+uv run confinia profiles list
+```
+
+Materialize one into your local config/runtime roots:
+
+```bash
+uv run confinia profiles init --name demo
+uv run confinia profiles init --name local
+uv run confinia profiles init --name reference_live
+```
+
+The profile materializer writes `program.toml`, `data_sources.toml`, and the matching alpha-lab config together so the three contracts stay aligned.
+
+## Demo Path
+
+Run alpha-lab end to end without a database:
+
+```bash
+uv run --directory alpha-lab alpha-lab run-once --config config/alpha_lab.demo.toml
+```
+
+Inspect the Confinia-side health view for the demo profile:
+
+```bash
+uv run confinia doctor --program ops/confinia/profiles/demo/program.toml --format json
+```
+
+The demo profile is intentionally file-backed. It exercises the real packet, alpha-lab, and publication contracts without requiring the reference Postgres collectors.
+
+## Container Demo
+
+Build the repo image and run the alpha-lab demo path in Docker:
+
+```bash
+docker compose -f docker-compose.demo.yml up alpha-lab-demo
+```
+
+Open an interactive shell in the same image if you want to inspect the repo in-container:
+
+```bash
+docker compose -f docker-compose.demo.yml run --rm --profile shell confinia-shell
+```
+
 ## Tests
 
 Run the Confinia suite from the repository root:

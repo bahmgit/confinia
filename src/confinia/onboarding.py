@@ -826,7 +826,7 @@ def onboard_runtime(
     profile = dict(profiles.get(chosen_profile) or {})
     profile.update(
         {
-            "backend": "codex",
+            "backend": "codex_cli",
             "provider_mode": chosen_mode,
             "codex_bin": str(profile.get("codex_bin") or "codex"),
         }
@@ -848,7 +848,7 @@ def onboard_runtime(
         for key in ("base_url", "env_key", "wire_api", "oss_provider", "health_url"):
             profile.pop(key, None)
     profiles[chosen_profile] = profile
-    agent_runtime["default_backend"] = "codex"
+    agent_runtime["default_backend"] = "codex_cli"
     agent_runtime["default_profile"] = chosen_profile
     agent_runtime["profiles"] = profiles
     agent_runtime.setdefault("role_profiles", {})

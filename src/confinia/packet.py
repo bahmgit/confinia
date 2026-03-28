@@ -4,19 +4,32 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
-from .db import (
-    fetch_indicator_state,
-    fetch_macro_state,
-    fetch_market_snapshot,
-    fetch_options_surface_state,
-    fetch_trade_bars,
-    latest_packet_timestamp,
-)
+from .db import latest_packet_timestamp
 from .deployment_manager import build_live_deployment_preview
 from .domain_profile import domain_asset_code, program_domain_pack
 from .models import TriggerDecision
+from .source_access import (
+    load_indicator_snapshot as _load_indicator_snapshot,
+    load_macro_snapshot as _load_macro_snapshot,
+    load_market_state as _load_market_state,
+    load_options_snapshot as _load_options_snapshot,
+    load_trade_bars as _load_trade_bars,
+)
 from .truth_intelligence import compact_truth_scorecard
 from .util import canonical_json, clip_text, hash_bundle, hash_file, load_json, sha256_text, utc_timestamp
+
+
+def _resolve_source_path(data_sources, raw: str | None) -> Path | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    path = Path(text).expanduser()
+    if path.is_absolute():
+        return path
+    root = getattr(data_sources, "root", None)
+    if isinstance(root, Path):
+        return (root / path).resolve()
+    return path.resolve()
 
 
 def _load_macro_overlay(path: Path) -> Dict[str, Any] | None:
@@ -44,6 +57,47 @@ def _distinct_issues(items: List[str]) -> List[str]:
     return list(dict.fromkeys(str(item).strip() for item in items if str(item).strip()))
 
 
+def fetch_market_snapshot(*, data_sources, market_conn, indicator_conn, symbol: str, now_ms: int, chart_start_ms: int | None = None, chart_bucket_ms: int | None = None) -> Dict[str, Any]:
+    return _load_market_state(
+        data_sources=data_sources,
+        market_conn=market_conn,
+        indicator_conn=indicator_conn,
+        symbol=symbol,
+        now_ms=now_ms,
+        chart_start_ms=chart_start_ms,
+        chart_bucket_ms=chart_bucket_ms,
+    )
+
+
+def fetch_indicator_state(*, data_sources, indicator_conn, symbol: str, exchange: str | None) -> Dict[str, Any]:
+    return _load_indicator_snapshot(
+        data_sources=data_sources,
+        indicator_conn=indicator_conn,
+        symbol=symbol,
+        exchange=exchange,
+    )
+
+
+def fetch_macro_state(*, data_sources, macro_conn, now_ms: int) -> Dict[str, Any]:
+    return _load_macro_snapshot(data_sources=data_sources, macro_conn=macro_conn, now_ms=now_ms)
+
+
+def fetch_options_surface_state(*, data_sources, options_conn, now_ms: int) -> Dict[str, Any]:
+    return _load_options_snapshot(data_sources=data_sources, options_conn=options_conn, now_ms=now_ms)
+
+
+def fetch_trade_bars(*, data_sources, indicator_conn, symbol: str, exchange: str | None, start_ms: int, bucket_ms: int, end_ms: int | None = None) -> List[Dict[str, Any]]:
+    return _load_trade_bars(
+        data_sources=data_sources,
+        indicator_conn=indicator_conn,
+        symbol=symbol,
+        exchange=exchange,
+        start_ms=start_ms,
+        bucket_ms=bucket_ms,
+        end_ms=end_ms,
+    )
+
+
 def _load_alpha_lab_pack(data_sources, *, now_ms: int) -> Dict[str, Any]:
     alpha_lab_cfg = data_sources.alpha_lab
     if not alpha_lab_cfg.get("enabled", False):
@@ -52,9 +106,9 @@ def _load_alpha_lab_pack(data_sources, *, now_ms: int) -> Dict[str, Any]:
     latest_raw = str(alpha_lab_cfg.get("latest_json_path", "")).strip()
     latest_research_raw = str(alpha_lab_cfg.get("latest_research_json_path", "")).strip()
     health_raw = str(alpha_lab_cfg.get("health_json_path", "")).strip()
-    latest_path = Path(latest_raw) if latest_raw else None
-    latest_research_path = Path(latest_research_raw) if latest_research_raw else None
-    health_path = Path(health_raw) if health_raw else None
+    latest_path = _resolve_source_path(data_sources, latest_raw)
+    latest_research_path = _resolve_source_path(data_sources, latest_research_raw)
+    health_path = _resolve_source_path(data_sources, health_raw)
     latest_payload: Dict[str, Any] | None = None
     latest_research_payload: Dict[str, Any] | None = None
     health_payload: Dict[str, Any] | None = None
@@ -817,14 +871,20 @@ def build_research_packet(
     start_ms = now_ms - lookback_ms
     bucket_ms = int(program.artifacts.get("chart_bucket_minutes", 15)) * 60_000
     market_state = fetch_market_snapshot(
-        market_conn,
-        indicator_conn,
-        market_symbol,
-        now_ms,
+        data_sources=data_sources,
+        market_conn=market_conn,
+        indicator_conn=indicator_conn,
+        symbol=market_symbol,
+        now_ms=now_ms,
         chart_start_ms=start_ms,
         chart_bucket_ms=bucket_ms,
     )
-    indicator_state = fetch_indicator_state(indicator_conn, indicator_symbol, market_state.get("exchange"))
+    indicator_state = fetch_indicator_state(
+        data_sources=data_sources,
+        indicator_conn=indicator_conn,
+        symbol=indicator_symbol,
+        exchange=market_state.get("exchange"),
+    )
     if macro_conn is None:
         macro_state = {
             "snapshot_ms": None,
@@ -835,13 +895,9 @@ def build_research_packet(
             "issues": ([f"macro_db_unavailable: {macro_issue}"] if macro_issue else ["macro_db_unavailable"]),
         }
     else:
-        macro_state = fetch_macro_state(
-            macro_conn,
-            now_ms=now_ms,
-            max_snapshot_age_ms=int(data_sources.macro.get("max_snapshot_age_ms", 0)),
-        )
+        macro_state = fetch_macro_state(data_sources=data_sources, macro_conn=macro_conn, now_ms=now_ms)
     macro_overlay_raw = str(data_sources.macro.get("overlay_json_path", "")).strip()
-    macro_overlay_path = Path(macro_overlay_raw) if macro_overlay_raw else None
+    macro_overlay_path = _resolve_source_path(data_sources, macro_overlay_raw)
     macro_overlay = _load_macro_overlay(macro_overlay_path) if macro_overlay_path else None
     if not data_sources.options.get("enabled", True):
         options_surface = {
@@ -862,15 +918,9 @@ def build_research_packet(
             "expiries": [],
         }
     else:
-        options_surface = fetch_options_surface_state(
-            options_conn,
-            now_ms=now_ms,
-            max_expiries=int(data_sources.options.get("max_expiries", 5)),
-            max_snapshot_age_ms=int(data_sources.options.get("max_snapshot_age_ms", 300_000)),
-            relation_name=str(data_sources.options.get("surface_context_relation") or "options_latest_surface_context"),
-        )
+        options_surface = fetch_options_surface_state(data_sources=data_sources, options_conn=options_conn, now_ms=now_ms)
     options_health_raw = str(data_sources.options.get("health_json_path", "")).strip()
-    options_health_path = Path(options_health_raw) if options_health_raw else None
+    options_health_path = _resolve_source_path(data_sources, options_health_raw)
     options_health = _load_options_health(options_health_path)
     if options_health is not None:
         options_surface["health"] = options_health
@@ -885,7 +935,15 @@ def build_research_packet(
         current_packet_timestamp_ms=int(packet_timestamp_ms or 0),
     )
     alpha_lab_pack = _load_alpha_lab_pack(data_sources, now_ms=now_ms)
-    trade_bars = fetch_trade_bars(indicator_conn, market_symbol, market_state.get("exchange"), start_ms, bucket_ms, now_ms)
+    trade_bars = fetch_trade_bars(
+        data_sources=data_sources,
+        indicator_conn=indicator_conn,
+        symbol=market_symbol,
+        exchange=market_state.get("exchange"),
+        start_ms=start_ms,
+        bucket_ms=bucket_ms,
+        end_ms=now_ms,
+    )
     spread_bars = list(market_state.get("spread_bars", []) or [])
     primary_decision_gate = _primary_decision_gate(
         now_ms=now_ms,

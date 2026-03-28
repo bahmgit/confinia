@@ -1,0 +1,61 @@
+{
+  "actionability": "watch",
+  "as_of_ms": 1774656000000,
+  "as_of_utc": "2026-03-28T00:00:00Z",
+  "attention": [
+    {
+      "candidate_id": "demo_candidate_breakout_long",
+      "promotion_state": "research",
+      "attention_score": 0.62
+    }
+  ],
+  "candidates": [
+    {
+      "candidate_id": "demo_candidate_breakout_long",
+      "family_id": "demo_family_breakout",
+      "expectancy_bps": 11.4,
+      "event_count": 18,
+      "promotion_state": "research"
+    }
+  ],
+  "current_context": {
+    "macro_regime": "supportive",
+    "options_regime": "calm",
+    "trend_state": "bullish"
+  },
+  "current_price": 102.4,
+  "data_quality_snapshot": {
+    "data_confidence_score": 0.88,
+    "sequence_model_enabled": true,
+    "sequence_model_model_id": "demo-sequence-model"
+  },
+  "evaluation_contract": {
+    "truth_arbiter": "deterministic_replay",
+    "plan_id": "event-conditioned.det-replay.v1"
+  },
+  "evidence_mode": "demo_seed",
+  "focus": [
+    {
+      "candidate_id": "demo_candidate_breakout_long",
+      "why": "Positive expectancy with manageable drift."
+    }
+  ],
+  "lab_run_key": "demo_lab_run_0001",
+  "manifest": {
+    "manifest_id": "demo_manifest_0001"
+  },
+  "summary": {
+    "candidate_count": 1,
+    "sleeve_count": 1,
+    "promotion_count": 0
+  },
+  "sleeves": [
+    {
+      "sleeve_id": "demo_sleeve_breakout_long",
+      "candidate_id": "demo_candidate_breakout_long",
+      "promotion_state": "research",
+      "deployment_status": "watch"
+    }
+  ],
+  "validation_state": "research_ready"
+}

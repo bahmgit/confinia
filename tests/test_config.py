@@ -20,8 +20,9 @@ class ConfigTests(unittest.TestCase):
         self.assertIn('alignment', program.deployment)
         self.assertIn('operator_review_required', program.notifier['event_types'])
         self.assertIn('operator_ping', program.notifier['event_types'])
-        self.assertEqual(program.agent_runtime['default_backend'], 'codex')
+        self.assertEqual(program.agent_runtime['default_backend'], 'codex_cli')
         self.assertIn('openai_auth', program.agent_runtime['profiles'])
+        self.assertEqual(program.agent_runtime['profiles']['openai_auth']['backend'], 'codex_cli')
 
     def test_data_sources_load(self) -> None:
         path = Path(__file__).resolve().parents[1] / 'ops/confinia/config/data_sources.example.toml'
@@ -30,6 +31,8 @@ class ConfigTests(unittest.TestCase):
         self.assertIn('dsn_env', data_sources.options)
         self.assertIn('enabled', data_sources.position_backend)
         self.assertEqual(data_sources.alpha_lab['max_candidate_rows'], 24)
+        self.assertEqual(data_sources.market_core['provider'], 'postgres_market')
+        self.assertEqual(data_sources.position_backend['provider'], 'http_position_backend')
 
     def test_nonstandard_program_path_resolves_relative_runtime_paths_from_config_dir(self) -> None:
         example = Path(__file__).resolve().parents[1] / 'ops/confinia/config/program.example.toml'

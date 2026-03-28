@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .codex import run_codex_role
+from .providers import normalize_runtime_backend
 from .secret_store import materialize_secret_env, secret_ref_status
 from .util import excerpt
 
@@ -43,7 +44,7 @@ def _role_profiles(program) -> Dict[str, str]:
 
 
 def runtime_backend(program) -> str:
-    return _trimmed(_runtime_cfg(program).get("default_backend")) or "codex"
+    return normalize_runtime_backend(_runtime_cfg(program).get("default_backend"))
 
 
 def _derived_runtime_roles(program) -> List[str]:
@@ -84,7 +85,7 @@ def resolve_runtime_profile(program, role_name: str) -> Dict[str, Any]:
         raise RuntimeError(f"unknown agent runtime profile for {role_name}: {profile_name}")
     profile = dict(profiles[profile_name])
     profile["profile_name"] = profile_name
-    profile["backend"] = _trimmed(profile.get("backend")) or runtime_backend(program)
+    profile["backend"] = normalize_runtime_backend(profile.get("backend") or runtime_backend(program))
     profile["provider_mode"] = _trimmed(profile.get("provider_mode")) or "openai_auth"
     profile["codex_bin"] = _trimmed(profile.get("codex_bin")) or "codex"
     profile["provider_id"] = _trimmed(profile.get("provider_id")) or profile_name
@@ -180,7 +181,7 @@ def runtime_profile_health(program, profile_name: str | None = None) -> Dict[str
             "issue": "unknown_profile",
         }
     profile = dict(profiles[target_name])
-    backend = _trimmed(profile.get("backend")) or runtime_backend(program)
+    backend = normalize_runtime_backend(profile.get("backend") or runtime_backend(program))
     provider_mode = _trimmed(profile.get("provider_mode")) or "openai_auth"
     codex_bin = _trimmed(profile.get("codex_bin")) or "codex"
     bin_path = shutil.which(codex_bin)
@@ -195,9 +196,12 @@ def runtime_profile_health(program, profile_name: str | None = None) -> Dict[str
         "ok": False,
         "issue": None,
     }
-    if backend != "codex":
-        payload["issue"] = f"unsupported_backend:{backend}"
-        return payload
+    return _runtime_backend_health(backend=backend, profile=profile, payload=payload, bin_path=bin_path)
+
+
+def _codex_cli_profile_health(*, profile: Mapping[str, Any], payload: Dict[str, Any], bin_path: str | None) -> Dict[str, Any]:
+    provider_mode = _trimmed(profile.get("provider_mode")) or "openai_auth"
+    codex_bin = _trimmed(profile.get("codex_bin")) or "codex"
     if not bin_path:
         payload["issue"] = f"missing_runtime_binary:{codex_bin}"
         return payload
@@ -257,6 +261,19 @@ def runtime_profile_health(program, profile_name: str | None = None) -> Dict[str
         )
         return payload
     payload["issue"] = f"unsupported_provider_mode:{provider_mode}"
+    return payload
+
+
+def _runtime_backend_health(
+    *,
+    backend: str,
+    profile: Mapping[str, Any],
+    payload: Dict[str, Any],
+    bin_path: str | None,
+) -> Dict[str, Any]:
+    if backend == "codex_cli":
+        return _codex_cli_profile_health(profile=profile, payload=payload, bin_path=bin_path)
+    payload["issue"] = f"unsupported_backend:{backend}"
     return payload
 
 
@@ -408,7 +425,7 @@ def run_agent_role(
     effective_fallback_models = _merge_fallback_models(profile, fallback_models)
     if effective_model:
         effective_fallback_models = [item for item in effective_fallback_models if item != effective_model]
-    if backend != "codex":
+    if backend != "codex_cli":
         raise RuntimeError(f"unsupported agent runtime backend: {backend}")
     runtime_metadata = {
         "runtime_backend": backend,

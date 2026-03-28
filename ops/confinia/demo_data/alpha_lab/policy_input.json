@@ -1,0 +1,144 @@
+{
+  "as_of_ms": 1774656000000,
+  "as_of_utc": "2026-03-28T00:00:00Z",
+  "current_price": 102.4,
+  "event_bars": [
+    {
+      "bucket_ms": 1774655760000,
+      "open_px": 100.9,
+      "high_px": 101.4,
+      "low_px": 100.6,
+      "close_px": 101.2,
+      "trades": 18,
+      "total_qty": 7.8,
+      "total_quote_qty": 790.0,
+      "signed_quote_flow": 52.0,
+      "taker_share": 0.49
+    },
+    {
+      "bucket_ms": 1774655820000,
+      "open_px": 101.2,
+      "high_px": 101.9,
+      "low_px": 101.1,
+      "close_px": 101.7,
+      "trades": 21,
+      "total_qty": 8.4,
+      "total_quote_qty": 852.0,
+      "signed_quote_flow": 63.0,
+      "taker_share": 0.5
+    },
+    {
+      "bucket_ms": 1774655880000,
+      "open_px": 101.7,
+      "high_px": 102.2,
+      "low_px": 101.5,
+      "close_px": 101.9,
+      "trades": 19,
+      "total_qty": 7.5,
+      "total_quote_qty": 765.0,
+      "signed_quote_flow": 41.0,
+      "taker_share": 0.51
+    },
+    {
+      "bucket_ms": 1774655940000,
+      "open_px": 101.9,
+      "high_px": 102.6,
+      "low_px": 101.8,
+      "close_px": 102.3,
+      "trades": 23,
+      "total_qty": 9.2,
+      "total_quote_qty": 940.0,
+      "signed_quote_flow": 74.0,
+      "taker_share": 0.53
+    },
+    {
+      "bucket_ms": 1774656000000,
+      "open_px": 102.3,
+      "high_px": 102.8,
+      "low_px": 102.1,
+      "close_px": 102.4,
+      "trades": 17,
+      "total_qty": 6.9,
+      "total_quote_qty": 707.0,
+      "signed_quote_flow": 38.0,
+      "taker_share": 0.52
+    }
+  ],
+  "touched_levels": [
+    {
+      "level_id": "demo_touch_1",
+      "indicator_type": "swing_high",
+      "timeframe": "1h",
+      "exchange": "demo_exchange",
+      "price": 101.8,
+      "touched_at_ms": 1774655880000,
+      "version_timestamp_ms": 1774654800000,
+      "naked": true,
+      "status": "active",
+      "metadata": {
+        "zone": "resistance"
+      }
+    }
+  ],
+  "active_levels": [
+    {
+      "level_id": "demo_active_1",
+      "indicator_type": "swing_low",
+      "timeframe": "1h",
+      "exchange": "demo_exchange",
+      "price": 101.1,
+      "version_timestamp_ms": 1774654800000,
+      "naked": true,
+      "status": "active"
+    }
+  ],
+  "feature_rows": [
+    {
+      "timestamp_ms": 1774655760000,
+      "micro_ofi": 0.18,
+      "realized_vol_bps": 37.0,
+      "macro_regime_score": 0.31,
+      "near_atm_iv_avg": 0.43
+    },
+    {
+      "timestamp_ms": 1774655820000,
+      "micro_ofi": 0.21,
+      "realized_vol_bps": 39.0,
+      "macro_regime_score": 0.32,
+      "near_atm_iv_avg": 0.431
+    },
+    {
+      "timestamp_ms": 1774655880000,
+      "micro_ofi": 0.27,
+      "realized_vol_bps": 41.0,
+      "macro_regime_score": 0.34,
+      "near_atm_iv_avg": 0.432
+    },
+    {
+      "timestamp_ms": 1774655940000,
+      "micro_ofi": 0.29,
+      "realized_vol_bps": 43.0,
+      "macro_regime_score": 0.35,
+      "near_atm_iv_avg": 0.433
+    },
+    {
+      "timestamp_ms": 1774656000000,
+      "micro_ofi": 0.25,
+      "realized_vol_bps": 42.0,
+      "macro_regime_score": 0.34,
+      "near_atm_iv_avg": 0.43
+    }
+  ],
+  "current_feature_snapshot": {
+    "micro_ofi": 0.25,
+    "realized_vol_bps": 42.0,
+    "macro_regime_score": 0.34,
+    "near_atm_iv_avg": 0.43
+  },
+  "data_quality_snapshot": {
+    "data_confidence_score": 0.86,
+    "sequence_model_enabled": false,
+    "sequence_model_model_id": null
+  },
+  "issues": []
+}

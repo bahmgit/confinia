@@ -1,0 +1,21 @@
+services:
+  alpha-lab-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    command: ["uv", "run", "--directory", "alpha-lab", "alpha-lab", "run-once", "--config", "config/alpha_lab.demo.toml"]
+
+  confinia-shell:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    command: ["bash"]
+    stdin_open: true
+    tty: true
+    profiles: ["shell"]

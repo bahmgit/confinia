@@ -1,0 +1,22 @@
+extends = "alpha_lab.local.toml"
+
+[runtime]
+runtime_root = "var/demo_runtime"
+
+[output]
+health_path = "var/demo_runtime/health/hl_alpha_lab_health.json"
+
+[data]
+provider = "file_policy_input"
+market_core_dsn = ""
+market_indicator_dsn = ""
+macro_dsn = ""
+options_dsn = ""
+policy_input_json_path = "../ops/confinia/demo_data/alpha_lab/policy_input.json"
+
+[study]
+archive_root = "var/demo_runtime/study_archive"
+
+[sequence_model]
+enabled = false
+model_path = "var/demo_runtime/models/sequence_state_model.json"

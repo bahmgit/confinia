@@ -1,0 +1,36 @@
+{
+  "levels": [
+    {
+      "level_id": "demo_level_1",
+      "indicator_type": "swing_high",
+      "timeframe": "1h",
+      "price": 103.0,
+      "status": "active",
+      "computed_at_ms": 1774655400000,
+      "touched_at_ms": null
+    },
+    {
+      "level_id": "demo_level_2",
+      "indicator_type": "swing_low",
+      "timeframe": "1h",
+      "price": 101.2,
+      "status": "active",
+      "computed_at_ms": 1774655400000,
+      "touched_at_ms": null
+    }
+  ],
+  "state": [
+    {
+      "component": "trend",
+      "stream": "ema_stack",
+      "last_timestamp_ms": 1774655940000,
+      "value": "bullish"
+    },
+    {
+      "component": "structure",
+      "stream": "range_state",
+      "last_timestamp_ms": 1774655940000,
+      "value": "accepting_higher"
+    }
+  ]
+}

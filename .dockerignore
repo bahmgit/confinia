@@ -1,0 +1,11 @@
+.git
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.venv
+alpha-lab/.venv
+var
+alpha-lab/var
+site
+__pycache__
+*.pyc

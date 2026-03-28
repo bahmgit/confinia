@@ -24,3 +24,5 @@ root/
 alpha-lab/root/
 env/
 scratch/
+ops/confinia/domain/generated/
+ops/confinia/domain/profile.toml

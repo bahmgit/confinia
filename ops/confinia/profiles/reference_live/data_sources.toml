@@ -1,0 +1,7 @@
+extends = "../local/data_sources.toml"
+
+[macro]
+enabled = true
+
+[options]
+enabled = true

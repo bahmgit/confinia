@@ -50,7 +50,6 @@ from .cycle import (
     state_db_path,
     workspace_root,
 )
-from .db import connect_read_only
 from .domain_profile import domain_asset_code, packet_domain_pack, replace_domain_text
 from .mandate_program import MandateProgram
 from .packet import build_research_packet, evaluate_triggers
@@ -68,6 +67,7 @@ from .render import render_forum_snapshot, render_markdown_brief, render_process
 from .run_settlement import reconcile_run_after_async
 from .runtime_services import ensure_research_worker
 from .scheduler_journal import capture_scheduler_events
+from .source_access import source_connection
 from .storage import Storage
 from .truth_anchors import truth_anchor_from_packet
 from .truth_contracts import normalize_forecast_contract
@@ -206,8 +206,8 @@ def _scheduler_probe(
     data_sources = load_data_sources(data_sources_path)
     policy_path = program.resolve_path(program.prompting["policy_path"])
     storage = Storage(state_db_path(program))
-    market_conn = connect_read_only(data_sources.market_core)
-    indicator_conn = connect_read_only(data_sources.market_indicator)
+    market_conn = source_connection("market_core", data_sources.market_core)
+    indicator_conn = source_connection("market_indicator", data_sources.market_indicator)
     macro_conn = None
     options_conn = None
     macro_issue = None
@@ -215,14 +215,14 @@ def _scheduler_probe(
     try:
         if data_sources.macro.get("enabled", True):
             try:
-                macro_conn = connect_read_only(data_sources.macro)
+                macro_conn = source_connection("macro", data_sources.macro)
             except Exception as exc:
                 if data_sources.macro.get("required", False):
                     raise
                 macro_issue = str(exc)
         if data_sources.options.get("enabled", True):
             try:
-                options_conn = connect_read_only(data_sources.options)
+                options_conn = source_connection("options", data_sources.options)
             except Exception as exc:
                 if data_sources.options.get("required", False):
                     raise
@@ -305,8 +305,10 @@ def _scheduler_probe(
             options_conn.close()
         if macro_conn is not None:
             macro_conn.close()
-        indicator_conn.close()
-        market_conn.close()
+        if indicator_conn is not None:
+            indicator_conn.close()
+        if market_conn is not None:
+            market_conn.close()
         storage.close()
 
 
@@ -3469,8 +3471,8 @@ def cycle(
         storage.mark_incomplete_runs_failed("interrupted before completion")
         storage.record_run_bootstrap(run_id_current, run_dir, mandate_key=mandate_key)
         set_stage("bootstrap")
-        market_conn = connect_read_only(data_sources.market_core)
-        indicator_conn = connect_read_only(data_sources.market_indicator)
+        market_conn = source_connection("market_core", data_sources.market_core)
+        indicator_conn = source_connection("market_indicator", data_sources.market_indicator)
         macro_conn = None
         options_conn = None
         macro_issue = None
@@ -3478,14 +3480,14 @@ def cycle(
         try:
             if data_sources.macro.get("enabled", True):
                 try:
-                    macro_conn = connect_read_only(data_sources.macro)
+                    macro_conn = source_connection("macro", data_sources.macro)
                 except Exception as exc:
                     if data_sources.macro.get("required", False):
                         raise
                     macro_issue = str(exc)
             if data_sources.options.get("enabled", True):
                 try:
-                    options_conn = connect_read_only(data_sources.options)
+                    options_conn = source_connection("options", data_sources.options)
                 except Exception as exc:
                     if data_sources.options.get("required", False):
                         raise
@@ -4307,8 +4309,10 @@ def cycle(
                 options_conn.close()
             if macro_conn is not None:
                 macro_conn.close()
-            indicator_conn.close()
-            market_conn.close()
+            if indicator_conn is not None:
+                indicator_conn.close()
+            if market_conn is not None:
+                market_conn.close()
     except Exception as exc:
         _write_failure_report(
             storage=storage,

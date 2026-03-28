@@ -3,8 +3,6 @@ name = "confinia"
 owner = "research_desk"
 mode = "mandate_runtime"
 timezone = "UTC"
-strict_bundle_hash = true
-archive_all_artifacts = true
 
 [runtime]
 root_dir = "."
@@ -25,14 +23,6 @@ venue_scope = ["primary_perp", "primary_options", "cross_venue"]
 dashboard_lookback_hours = 72
 
 [research_packet]
-include_market_regime_pack = true
-include_flow_microstructure_pack = true
-include_indicator_pack = true
-include_options_surface_pack = true
-include_macro_pack = true
-include_alpha_lab_pack = true
-include_position_awareness_pack = true
-include_memory_pack = true
 required_trade_windows = ["5m", "1h", "4h"]
 directional_confirmation_windows = ["5m", "1h"]
 required_consecutive_admissible_packets = 2
@@ -94,11 +84,11 @@ enable_quant_engineer = true
 
 [positions]
 require_all_enabled_sources = false
-require_decision_safe = true
+require_decision_safe = false
 
 [quant_engineering]
-enabled = true
-auto_run_approved = true
+enabled = false
+auto_run_approved = false
 approval_required = true
 max_open_requests = 12
 owner_role = "quant_engineer"
@@ -131,14 +121,14 @@ max_analysis_reports = 12
 
 [analysis]
 enabled = true
-auto_run = true
+auto_run = false
 max_requests_per_case = 3
 max_parallel_requests = 2
 workspace_subdir = "analysis"
-allow_workspace_write = true
+allow_workspace_write = false
 
 [research_jobs]
-enabled = true
+enabled = false
 poll_sec = 20
 heartbeat_sec = 15
 disable_timeouts = true
@@ -166,7 +156,7 @@ confidence_buckets = [0.35, 0.5, 0.65, 0.8]
 max_open_proposals = 256
 
 [frontier]
-enabled = true
+enabled = false
 poll_sec = 60
 run_id_prefix = "frontier"
 trigger_classifications = ["wake"]
@@ -192,7 +182,7 @@ event_types = [
 ]
 
 [guardian]
-enabled = true
+enabled = false
 poll_sec = 60
 restart_cooldown_sec = 900
 failures_before_restart = 2
@@ -378,21 +368,16 @@ exchange_id = "primary"
 position_backend_label = "Position Backend"
 
 [agent_runtime]
-default_backend = "codex"
-default_profile = "openai_auth"
-
-[agent_runtime.control]
-host = "127.0.0.1"
-port = 8765
-open_browser = true
+default_backend = "codex_cli"
+default_profile = "local_ollama"
 
 [agent_runtime.profiles.openai_auth]
-backend = "codex"
+backend = "codex_cli"
 provider_mode = "openai_auth"
 codex_bin = "codex"
 
 [agent_runtime.profiles.local_ollama]
-backend = "codex"
+backend = "codex_cli"
 provider_mode = "oss"
 codex_bin = "codex"
 oss_provider = "ollama"
@@ -401,7 +386,7 @@ health_url = "http://127.0.0.1:11434/api/tags"
 model = "qwen3-coder"
 
 [prompting]
-policy_path = "ops/confinia/config/codex_policy.toml"
+policy_path = "ops/confinia/config/codex_policy.base.toml"
 constitution_path = "ops/confinia/prompts/constitution.md"
 default_mandate_program_path = "ops/confinia/programs/decision_review/program.md"
 research_program_path = "ops/confinia/prompts/research_program.md"

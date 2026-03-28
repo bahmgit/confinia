@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from confinia.runtime_services import guardian_service_snapshot, repair_stale_active_runs, stale_active_runs
+from confinia.runtime_services import data_source_probe_snapshot, guardian_service_snapshot, repair_stale_active_runs, stale_active_runs
 from confinia.storage import Storage
 
 
@@ -92,3 +92,60 @@ class RuntimeServicesTests(unittest.TestCase):
                 self.assertEqual(mandate["status"], "blocked")
             finally:
                 storage.close()
+
+    def test_data_source_probe_snapshot_marks_optional_sources_without_failing_required_core(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshots = root / "snapshots"
+            snapshots.mkdir(parents=True, exist_ok=True)
+            (snapshots / "market.json").write_text("{}", encoding="utf-8")
+            (snapshots / "indicator.json").write_text("{}", encoding="utf-8")
+            data_sources_path = root / "data_sources.toml"
+            data_sources_path.write_text(
+                """
+[market_core]
+provider = "file_market"
+snapshot_json_path = "snapshots/market.json"
+
+[market_indicator]
+provider = "file_indicator"
+snapshot_json_path = "snapshots/indicator.json"
+
+[macro]
+provider = "postgres_macro"
+enabled = false
+
+[options]
+provider = "postgres_options"
+enabled = false
+
+[web]
+enabled = true
+
+[alpha_lab]
+provider = "file_alpha_lab"
+enabled = true
+latest_json_path = "missing/latest_lab.json"
+
+[position_backend]
+provider = "http_position_backend"
+enabled = false
+""".strip(),
+                encoding="utf-8",
+            )
+
+            class ProgramStub:
+                def __init__(self) -> None:
+                    self.notifier = {"data_sources_path": str(data_sources_path)}
+                    self.guardian = {"enabled": False, "services": []}
+
+                def resolve_path(self, relative: str) -> Path:
+                    return (root / relative).resolve()
+
+            probes = data_source_probe_snapshot(ProgramStub())
+            probe_by_name = {row["name"]: row for row in probes}
+            self.assertEqual(probe_by_name["market_core"]["status"], "ready")
+            self.assertEqual(probe_by_name["market_indicator"]["status"], "ready")
+            self.assertEqual(probe_by_name["alpha_lab"]["status"], "missing")
+            self.assertFalse(probe_by_name["alpha_lab"]["required"])
+            self.assertEqual(probe_by_name["position_backend"]["status"], "disabled")

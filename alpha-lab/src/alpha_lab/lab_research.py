@@ -479,7 +479,7 @@ def build_research_result(
     }
     resolved_output_path = output_path
     if resolved_output_path is None:
-        resolved_output_path = Path(config.runtime["runtime_root"]).resolve() / "published" / "latest_research.json"
+        resolved_output_path = config.resolve_path(str(config.runtime["runtime_root"])) / "published" / "latest_research.json"
     atomic_write_json(resolved_output_path, result)
     store.record_research_run(
         research_key=research_key,

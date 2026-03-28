@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from .config import load_data_sources, load_program
 from .cycle import state_db_path
 from .db import connect_read_only
 from .guardian import _service_health
+from .positions import fetch_position_backend
+from .providers import normalize_data_provider
 from .process_leases import load_process_leases
 from .service_manager import default_managed_service, service_manager_identity
 from .storage import Storage
@@ -273,6 +276,12 @@ def _manual_research_worker_running(program_path: Path) -> bool:
 
 def guardian_service_snapshot(program, *, include_queue: bool = False) -> Dict[str, Any]:
     services = []
+    if not bool(program.guardian.get("enabled", True)):
+        return {
+            "generated_at_utc": utc_timestamp(),
+            "services": [],
+            "agent_runtime": runtime_health(program),
+        }
     for raw in list(program.guardian.get("services", []) or []):
         service = dict(raw)
         if service.get("enabled") is False:
@@ -339,18 +348,97 @@ def research_worker_status(program, *, runtime_program_path: Path | None = None)
     }
 
 
-def _probe_read_only_source(name: str, source_cfg: Dict[str, Any]) -> Dict[str, Any]:
-    token = str(source_cfg.get("dsn_secret_ref") or source_cfg.get("dsn_env") or "").strip()
-    if not token:
-        return {"name": name, "ok": False, "issue": "missing_dsn_reference"}
+def _resolve_source_path(root: Path, raw_path: str) -> Path:
+    path = Path(str(raw_path).strip()).expanduser()
+    if path.is_absolute():
+        return path.resolve()
+    return (root / path).resolve()
+
+
+def _probe_json_file(path: Path) -> tuple[bool, str | None]:
     try:
-        conn = connect_read_only(source_cfg)
+        payload = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:  # noqa: BLE001
-        return {"name": name, "ok": False, "issue": excerpt(str(exc).strip() or "connect_failed", 240)}
-    try:
-        return {"name": name, "ok": True, "issue": None}
-    finally:
-        conn.close()
+        return False, excerpt(str(exc).strip() or "invalid_json", 240)
+    if not isinstance(payload, dict):
+        return False, "payload_not_object"
+    return True, None
+
+
+def _probe_read_only_source(name: str, source_cfg: Dict[str, Any], *, root: Path) -> Dict[str, Any]:
+    provider = normalize_data_provider(name, source_cfg)
+    required = bool(source_cfg.get("required", False) or name in {"market_core", "market_indicator"})
+    enabled = bool(source_cfg.get("enabled", True))
+    row = {
+        "name": name,
+        "provider": provider,
+        "required": required,
+    }
+    if not enabled:
+        return {**row, "ok": True, "status": "disabled", "issue": None}
+    if provider.startswith("postgres_"):
+        token = str(source_cfg.get("dsn_secret_ref") or source_cfg.get("dsn_env") or "").strip()
+        if not token:
+            return {**row, "ok": False, "status": "missing_config", "issue": "missing_dsn_reference"}
+        try:
+            conn = connect_read_only(source_cfg)
+        except Exception as exc:  # noqa: BLE001
+            return {**row, "ok": False, "status": "unavailable", "issue": excerpt(str(exc).strip() or "connect_failed", 240)}
+        try:
+            return {**row, "ok": True, "status": "ready", "issue": None}
+        finally:
+            conn.close()
+    path_key = "snapshot_json_path"
+    raw_path = str(source_cfg.get(path_key) or "").strip()
+    if not raw_path:
+        return {**row, "ok": False, "status": "missing_config", "issue": f"missing_{path_key}"}
+    path = _resolve_source_path(root, raw_path)
+    if not path.exists():
+        return {**row, "ok": False, "status": "missing", "issue": str(path)}
+    ok, issue = _probe_json_file(path)
+    return {**row, "ok": ok, "status": "ready" if ok else "invalid", "issue": issue}
+
+
+def _probe_alpha_lab_source(data_sources) -> Dict[str, Any]:
+    cfg = dict(data_sources.alpha_lab)
+    required = bool(cfg.get("required", False))
+    enabled = bool(cfg.get("enabled", True))
+    row = {"name": "alpha_lab", "provider": normalize_data_provider("alpha_lab", cfg), "required": required}
+    if not enabled:
+        return {**row, "ok": True, "status": "disabled", "issue": None}
+    latest_raw = str(cfg.get("latest_json_path") or "").strip()
+    if not latest_raw:
+        return {**row, "ok": False, "status": "missing_config", "issue": "missing_latest_json_path"}
+    latest_path = _resolve_source_path(data_sources.root, latest_raw)
+    if not latest_path.exists():
+        return {**row, "ok": False, "status": "missing", "issue": str(latest_path)}
+    ok, issue = _probe_json_file(latest_path)
+    if not ok:
+        return {**row, "ok": False, "status": "invalid", "issue": issue}
+    health_raw = str(cfg.get("health_json_path") or "").strip()
+    if health_raw:
+        health_path = _resolve_source_path(data_sources.root, health_raw)
+        if not health_path.exists():
+            return {**row, "ok": False, "status": "missing", "issue": str(health_path)}
+        health_ok, health_issue = _probe_json_file(health_path)
+        if not health_ok:
+            return {**row, "ok": False, "status": "invalid", "issue": health_issue}
+    return {**row, "ok": True, "status": "ready", "issue": None}
+
+
+def _probe_position_source(data_sources) -> Dict[str, Any]:
+    cfg = dict(data_sources.position_backend)
+    provider = normalize_data_provider("position_backend", cfg)
+    required = bool(cfg.get("required", False))
+    enabled = bool(cfg.get("enabled", True))
+    row = {"name": "position_backend", "provider": provider, "required": required}
+    if not enabled:
+        return {**row, "ok": True, "status": "disabled", "issue": None}
+    payload = fetch_position_backend(cfg, root=data_sources.root)
+    if payload.get("available"):
+        return {**row, "ok": True, "status": "ready", "issue": None}
+    issues = "; ".join(str(item) for item in list(payload.get("issues") or []) if str(item).strip()) or "unavailable"
+    return {**row, "ok": False, "status": "unavailable", "issue": excerpt(issues, 240)}
 
 
 def data_source_probe_snapshot(program) -> List[Dict[str, Any]]:
@@ -363,13 +451,13 @@ def data_source_probe_snapshot(program) -> List[Dict[str, Any]]:
     except Exception as exc:  # noqa: BLE001
         return [{"name": "data_sources", "ok": False, "issue": excerpt(str(exc).strip() or "load_failed", 240)}]
     probes = [
-        _probe_read_only_source("market_core_db", data_sources.market_core),
-        _probe_read_only_source("market_indicator_db", data_sources.market_indicator),
+        _probe_read_only_source("market_core", data_sources.market_core, root=data_sources.root),
+        _probe_read_only_source("market_indicator", data_sources.market_indicator, root=data_sources.root),
     ]
-    if bool(data_sources.macro.get("enabled", False)):
-        probes.append(_probe_read_only_source("macro_db", data_sources.macro))
-    if bool(data_sources.options.get("enabled", False)):
-        probes.append(_probe_read_only_source("options_db", data_sources.options))
+    probes.append(_probe_read_only_source("macro", data_sources.macro, root=data_sources.root))
+    probes.append(_probe_read_only_source("options", data_sources.options, root=data_sources.root))
+    probes.append(_probe_alpha_lab_source(data_sources))
+    probes.append(_probe_position_source(data_sources))
     return probes
 
 
@@ -456,7 +544,11 @@ def doctor_snapshot(runtime_program_path: Path) -> Dict[str, Any]:
     for row in data_source_probes:
         if row.get("ok"):
             continue
-        issues.append(f"data_source:{row['name']}:{row.get('issue') or 'unhealthy'}")
+        token = f"data_source:{row['name']}:{row.get('status') or 'unhealthy'}:{row.get('issue') or 'unhealthy'}"
+        if row.get("required"):
+            issues.append(token)
+        else:
+            notes.append(token)
     research = research_worker_status(program, runtime_program_path=runtime_program_path)
     queue_counts = ((research.get("queue") or {}).get("counts") or {})
     if int(queue_counts.get("queued") or 0) > 0 and not research.get("ready"):

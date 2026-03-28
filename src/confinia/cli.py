@@ -17,13 +17,14 @@ from .desk import artifact_root, daemon, preflight, state_db_path
 from .frontier import frontier_cycle, frontier_daemon
 from .guardian import guardian_daemon
 from .governance import validate_indicator_approval
-from .home import resolve_home
+from .home import _upsert_runtime_env, ensure_home_dirs, resolve_home, resolve_source_root, seed_runtime_assets, seed_runtime_tree
 from .installation import update_managed_install
 from .mandates import list_mandates, load_run_roles, load_run_status, resume_mandate, run_mandate
 from .mandate_batch import run_mandate_batch
 from .notifier import notifier_daemon
 from .onboarding import OnboardingCancelledError, render_onboarding_summary, run_onboarding_wizard
 from .program_scorecard import build_role_program_scorecard, scorecard_rows
+from .profiles import available_profiles, materialize_profile
 from .publisher import publish_site
 from .research_jobs import (
     cancel_runtime_research_job,
@@ -53,6 +54,7 @@ _PUBLIC_TOP_LEVEL_COMMANDS = (
     "sleeves",
     "scorecard",
     "publish",
+    "profiles",
 )
 _LEGACY_TOP_LEVEL_COMMANDS = {
     "cycle",
@@ -820,6 +822,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     update = sub.add_parser("update")
 
+    profiles = sub.add_parser("profiles")
+    profiles_sub = profiles.add_subparsers(dest="profiles_cmd", required=True)
+
+    profiles_list = profiles_sub.add_parser("list")
+    profiles_list.add_argument("--format", choices=["json", "text"], default="text")
+
+    profiles_init = profiles_sub.add_parser("init")
+    profiles_init.add_argument("--name", choices=["demo", "local", "reference_live"], required=True)
+    profiles_init.add_argument("--program")
+    profiles_init.add_argument("--data-sources")
+    profiles_init.add_argument("--alpha-lab-config")
+    profiles_init.add_argument("--runtime-root")
+
     models = sub.add_parser("models")
     models.add_argument("--program")
     models.add_argument("--format", choices=["json", "tsv", "text"], default="text")
@@ -852,7 +867,7 @@ def build_parser() -> argparse.ArgumentParser:
     control.add_argument("--program")
     control.add_argument("--open", dest="open_browser", action="store_true")
     control.add_argument("--no-open", dest="open_browser", action="store_false")
-    control.set_defaults(open_browser=False)
+    control.set_defaults(open_browser=None)
 
     context = sub.add_parser("context")
     context_sub = context.add_subparsers(dest="context_cmd", required=True)
@@ -1146,6 +1161,43 @@ def main() -> None:
             print(json.dumps(payload, indent=2, sort_keys=True))
         else:
             print(render_onboarding_summary(payload))
+        return
+
+    if args.cmd == "profiles":
+        if args.profiles_cmd == "list":
+            payload = available_profiles()
+            if args.format == "json":
+                print(json.dumps(payload, indent=2, sort_keys=True))
+            else:
+                for row in payload:
+                    print(f"- {row['name']}: {row['summary']}")
+            return
+        home = resolve_home()
+        runtime_root = Path(args.runtime_root).expanduser().resolve() if args.runtime_root else home.runtime_root.resolve()
+        source_root = resolve_source_root()
+        ensure_home_dirs(home)
+        program_target = Path(args.program).expanduser().resolve() if args.program else home.program_path.resolve()
+        data_sources_target = Path(args.data_sources).expanduser().resolve() if args.data_sources else home.data_sources_path.resolve()
+        alpha_lab_target = Path(args.alpha_lab_config).expanduser().resolve() if args.alpha_lab_config else home.alpha_lab_config_path.resolve()
+        seed_runtime_tree(
+            runtime_root=runtime_root,
+            alpha_lab_root=alpha_lab_target.parent.parent.resolve(),
+            source_root=source_root,
+            overwrite=False,
+        )
+        payload = materialize_profile(
+            args.name,
+            program_path=program_target,
+            data_sources_path=data_sources_target,
+            alpha_lab_config_path=alpha_lab_target,
+            runtime_root=runtime_root,
+            source_root=source_root,
+        )
+        _upsert_runtime_env(
+            home.shared_env_path,
+            {"ALPHA_LAB_RUNTIME_ROOT": str((alpha_lab_target.parent.parent / "service_runtime").resolve())},
+        )
+        print(json.dumps(payload, indent=2, sort_keys=True))
         return
 
     if args.cmd == "run" and args.run_cmd in mandate_cmds:
@@ -1535,7 +1587,9 @@ def main() -> None:
                 runtime_program_path=program_path,
             )
             control_index = manifest.get("control_index_path")
-            if control_index and args.open_browser:
+            control_cfg = (program.agent_runtime.get("control") or {}) if hasattr(program, "agent_runtime") else {}
+            open_browser = args.open_browser if args.open_browser is not None else bool(control_cfg.get("open_browser", False))
+            if control_index and open_browser:
                 open_control_plane(Path(control_index))
             print(json.dumps({"control_index_path": control_index, "control_manifest_path": manifest.get("control_manifest_path")}, indent=2, sort_keys=True))
             return

@@ -1,0 +1,15 @@
+{
+  "generated_at_utc": "2026-03-28T00:00:00Z",
+  "objective": "Continuously surface event-conditioned strategy sleeves that deserve promotion, retirement, or closer supervision.",
+  "program_boundary": {
+    "truth_arbiter": "deterministic_replay"
+  },
+  "promotions": [],
+  "request_key": "continuous_alpha_lab_research",
+  "research_charter": {
+    "title": "Continuous Event-Conditioned Strategy Research"
+  },
+  "research_key": "demo_alpha_research_0001",
+  "retirement_updates": [],
+  "summary": "Demo alpha-lab seed result."
+}

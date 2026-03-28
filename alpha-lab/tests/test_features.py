@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -160,6 +163,51 @@ class FeatureTimeoutTests(unittest.TestCase):
             )
         self.assertTrue(frame.empty)
         connect_read_only.assert_called_once_with("postgresql://macro", statement_timeout_ms=60_000)
+
+    def test_build_policy_input_set_supports_file_provider(self) -> None:
+        class _FileConfig:
+            def __init__(self, path: Path) -> None:
+                self.data = {"provider": "file_policy_input", "policy_input_json_path": str(path)}
+
+            def resolve_path(self, raw: str) -> Path:
+                return Path(raw)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "policy_input.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "as_of_ms": 10,
+                        "as_of_utc": "1970-01-01T00:00:00Z",
+                        "current_price": 100.0,
+                        "event_bars": [
+                            {
+                                "bucket_ms": 10,
+                                "open_px": 100.0,
+                                "high_px": 101.0,
+                                "low_px": 99.0,
+                                "close_px": 100.5,
+                                "trades": 4,
+                                "total_qty": 2.0,
+                                "total_quote_qty": 200.0,
+                                "signed_quote_flow": 50.0,
+                                "taker_share": 0.5,
+                            }
+                        ],
+                        "touched_levels": [],
+                        "active_levels": [],
+                        "feature_rows": [],
+                        "current_feature_snapshot": {},
+                        "data_quality_snapshot": {},
+                        "issues": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            inputs = build_policy_input_set(config=_FileConfig(path), as_of_ms=10)
+        self.assertEqual(inputs.as_of_ms, 10)
+        self.assertEqual(len(inputs.event_bars), 1)
+        self.assertEqual(inputs.current_price, 100.0)
 
 
 if __name__ == "__main__":

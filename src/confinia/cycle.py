@@ -8,15 +8,15 @@ import subprocess
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
 
-from .agent_runtime import require_runtime_ready, run_agent_role
+from .agent_runtime import run_agent_role, runtime_health
 from .analysis_lane import build_workspace_manifest, collect_analysis_requests, prepare_analysis_workspace, render_analysis_report, verify_created_artifacts
 from .artifacts import generate_artifacts
-from .config import load_data_sources, load_program
+from .config import _load_toml, load_data_sources, load_program
 from .context_files import prepare_task_program_bundle
-from .db import connect_read_only, fetch_indicator_state, fetch_macro_state, fetch_market_snapshot, fetch_options_surface_state
 from .domain_profile import replace_domain_text
 from .governance import normalize_indicator_request_payload, validate_engineering_plan
 from .mandate_program import MandateProgram
@@ -25,6 +25,13 @@ from .process_leases import cancel_process_leases
 from .positions import fetch_position_awareness
 from .publisher import publish_site
 from .render import render_forum_snapshot, render_markdown_brief, render_process_report
+from .source_access import (
+    load_indicator_snapshot,
+    load_macro_snapshot,
+    load_market_state,
+    load_options_snapshot,
+    source_connection,
+)
 from .storage import Storage
 from .truth_intelligence import compact_truth_scorecard
 from .util import (
@@ -55,11 +62,7 @@ def workspace_root(program) -> Path:
 
 
 def _load_policy(path: Path) -> Dict[str, Any]:
-    try:
-        import tomllib  # type: ignore[attr-defined]
-    except ModuleNotFoundError:
-        import tomli as tomllib  # type: ignore[no-redef]
-    return tomllib.loads(path.read_text(encoding="utf-8"))
+    return _load_toml(path)
 
 
 def _state_issue_text(state: Dict[str, Any] | None) -> str | None:
@@ -2137,97 +2140,151 @@ def _run_quant_engineer_if_needed(
     }
 
 
+def _preflight_failure_text(report: Dict[str, Any]) -> str:
+    lines = ["preflight failed"]
+    for issue in list(report.get("issues") or []):
+        lines.append(f"- {issue}")
+    return "\n".join(lines)
+
+
 def preflight(program_path: Path, data_sources_path: Path) -> None:
     program = load_program(program_path)
     data_sources = load_data_sources(data_sources_path)
-    policy = _load_policy(program.resolve_path(program.prompting["policy_path"]))
-    require_runtime_ready(program)
+    issues: List[str] = []
+    notes: List[str] = []
+    policy: Dict[str, Any] | None = None
+    try:
+        policy = _load_policy(program.resolve_path(program.prompting["policy_path"]))
+    except Exception as exc:  # noqa: BLE001
+        issues.append(f"policy:{exc}")
+    runtime_state = runtime_health(program)
+    for row in runtime_state.get("profiles", []) or []:
+        if row.get("ok") or not row.get("required"):
+            continue
+        issues.append(f"agent_runtime:{row.get('profile_name')}:{row.get('issue') or 'unhealthy'}")
     for path in program.prompt_paths():
         if not path.exists():
-            raise RuntimeError(f"missing prompt/schema path: {path}")
-    storage = Storage(state_db_path(program))
-    storage.close()
+            issues.append(f"prompt_path_missing:{path}")
+    try:
+        storage = Storage(state_db_path(program))
+        storage.close()
+    except Exception as exc:  # noqa: BLE001
+        issues.append(f"state_db:{exc}")
     market_symbol = str(data_sources.market_core.get("symbol") or program.data["symbol"]).strip() or program.data["symbol"]
     indicator_symbol = str(data_sources.market_indicator.get("symbol") or market_symbol).strip() or market_symbol
-    with connect_read_only(data_sources.market_core) as market_conn:
-        with connect_read_only(data_sources.market_indicator) as indicator_conn:
-            market_state = fetch_market_snapshot(market_conn, indicator_conn, market_symbol, int(time.time() * 1000))
-            fetch_indicator_state(indicator_conn, indicator_symbol, market_state.get("exchange"))
+    market_state: Dict[str, Any] = {}
+    with ExitStack() as stack:
+        market_conn = source_connection("market_core", data_sources.market_core)
+        indicator_conn = source_connection("market_indicator", data_sources.market_indicator)
+        if market_conn is not None:
+            market_conn = stack.enter_context(market_conn)
+        if indicator_conn is not None:
+            indicator_conn = stack.enter_context(indicator_conn)
+        try:
+            market_state = load_market_state(
+                data_sources=data_sources,
+                market_conn=market_conn,
+                indicator_conn=indicator_conn,
+                symbol=market_symbol,
+                now_ms=int(time.time() * 1000),
+            )
+        except Exception as exc:  # noqa: BLE001
+            issues.append(f"market_core:{exc}")
+        try:
+            load_indicator_snapshot(
+                data_sources=data_sources,
+                indicator_conn=indicator_conn,
+                symbol=indicator_symbol,
+                exchange=market_state.get("exchange"),
+            )
+        except Exception as exc:  # noqa: BLE001
+            issues.append(f"market_indicator:{exc}")
     macro_ready = False
     macro_issue = None
     if data_sources.macro.get("enabled", True):
         try:
-            with connect_read_only(data_sources.macro) as conn:
-                macro_state = fetch_macro_state(
-                    conn,
-                    now_ms=int(time.time() * 1000),
-                    max_snapshot_age_ms=int(data_sources.macro.get("max_snapshot_age_ms", 0)),
-                )
+            with ExitStack() as stack:
+                conn = source_connection("macro", data_sources.macro)
+                if conn is not None:
+                    conn = stack.enter_context(conn)
+                macro_state = load_macro_snapshot(data_sources=data_sources, macro_conn=conn, now_ms=int(time.time() * 1000))
             macro_issue = _validate_source_state(
                 "macro",
                 macro_state,
                 required=bool(data_sources.macro.get("required", False)),
             )
             macro_ready = macro_issue is None
+            if macro_issue is not None:
+                if bool(data_sources.macro.get("required", False)):
+                    issues.append(f"macro:{macro_issue}")
+                else:
+                    notes.append(f"macro:{macro_issue}")
         except Exception as exc:
-            if data_sources.macro.get("required", False):
-                raise
             macro_issue = str(exc)
+            if data_sources.macro.get("required", False):
+                issues.append(f"macro:{macro_issue}")
+            else:
+                notes.append(f"macro:{macro_issue}")
     options_ready = False
     options_issue = None
     if data_sources.options.get("enabled", True):
         try:
-            with connect_read_only(data_sources.options) as conn:
-                options_state = fetch_options_surface_state(
-                    conn,
-                    now_ms=int(time.time() * 1000),
-                    max_expiries=int(data_sources.options.get("max_expiries", 5)),
-                    max_snapshot_age_ms=int(data_sources.options.get("max_snapshot_age_ms", 300_000)),
-                    relation_name=str(data_sources.options.get("surface_context_relation") or "options_latest_surface_context"),
-                )
+            with ExitStack() as stack:
+                conn = source_connection("options", data_sources.options)
+                if conn is not None:
+                    conn = stack.enter_context(conn)
+                options_state = load_options_snapshot(data_sources=data_sources, options_conn=conn, now_ms=int(time.time() * 1000))
             options_issue = _validate_source_state(
                 "options",
                 options_state,
                 required=bool(data_sources.options.get("required", False)),
             )
             options_ready = options_issue is None
+            if options_issue is not None:
+                if bool(data_sources.options.get("required", False)):
+                    issues.append(f"options:{options_issue}")
+                else:
+                    notes.append(f"options:{options_issue}")
         except Exception as exc:
-            if data_sources.options.get("required", False):
-                raise
             options_issue = str(exc)
+            if data_sources.options.get("required", False):
+                issues.append(f"options:{options_issue}")
+            else:
+                notes.append(f"options:{options_issue}")
     position_awareness = fetch_position_awareness(data_sources, program)
     required_issues = list(position_awareness["aggregate"].get("required_issues") or [])
     if required_issues:
-        raise RuntimeError(f"required position sources not ready: {', '.join(required_issues)}")
+        issues.append(f"position_required:{', '.join(required_issues)}")
     if program.positions.get("require_all_enabled_sources", False) and not position_awareness["aggregate"]["observation_ready"]:
-        raise RuntimeError("position awareness observation required but not ready")
+        issues.append("position_observation_required_but_not_ready")
     if program.positions.get("require_decision_safe", False) and not position_awareness["aggregate"].get("decision_safe", False):
-        raise RuntimeError(
-            "position awareness decision-safe state required but incomplete: "
+        issues.append(
+            "position_decision_safe_required_but_incomplete:"
             f"{position_awareness['aggregate'].get('completeness_state')}"
         )
-    print(
-        json.dumps(
-            {
-                "status": "ok",
-                "model": policy["default_model"],
-                "reasoning_effort": policy["default_reasoning_effort"],
-                "artifact_root": str(artifact_root(program)),
-                "market_symbol": market_symbol,
-                "indicator_symbol": indicator_symbol,
-                "position_ready": position_awareness["aggregate"]["observation_ready"],
-                "position_decision_safe": position_awareness["aggregate"].get("decision_safe"),
-                "position_completeness_state": position_awareness["aggregate"].get("completeness_state"),
-                "macro_ready": macro_ready,
-                "macro_issue": macro_issue,
-                "options_ready": options_ready,
-                "options_issue": options_issue,
-                "position_execution_ready": position_awareness["aggregate"]["execution_ready"],
-                "position_issues": position_awareness["aggregate"]["issues"],
-            },
-            indent=2,
-        )
-    )
+    report = {
+        "status": "ok" if not issues else "issues",
+        "issues": issues,
+        "notes": notes,
+        "model": None if policy is None else policy.get("default_model"),
+        "reasoning_effort": None if policy is None else policy.get("default_reasoning_effort"),
+        "artifact_root": str(artifact_root(program)),
+        "market_symbol": market_symbol,
+        "indicator_symbol": indicator_symbol,
+        "position_ready": position_awareness["aggregate"]["observation_ready"],
+        "position_decision_safe": position_awareness["aggregate"].get("decision_safe"),
+        "position_completeness_state": position_awareness["aggregate"].get("completeness_state"),
+        "macro_ready": macro_ready,
+        "macro_issue": macro_issue,
+        "options_ready": options_ready,
+        "options_issue": options_issue,
+        "position_execution_ready": position_awareness["aggregate"]["execution_ready"],
+        "position_issues": position_awareness["aggregate"]["issues"],
+        "runtime_health": runtime_state,
+    }
+    if issues:
+        raise RuntimeError(_preflight_failure_text(report))
+    print(json.dumps(report, indent=2))
 
 
 def cycle(

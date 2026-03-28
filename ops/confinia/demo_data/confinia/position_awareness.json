@@ -1,0 +1,98 @@
+{
+  "enabled": true,
+  "required": false,
+  "available": true,
+  "generated_at_utc": "2026-03-28T00:00:00Z",
+  "summary": {
+    "venue": "position_backend",
+    "venue_label": "Demo Position Backend",
+    "mode": "read_only",
+    "active_coin": "PRIMARY",
+    "account_equity_usd": 250000.0,
+    "net_delta": 0.18,
+    "positions_count": 1,
+    "orders_count": 1,
+    "primary_position": {
+      "coin": "PRIMARY",
+      "size": 1.25,
+      "entryPrice": 99.5
+    },
+    "primary_inventory_proven": true,
+    "metadata": {
+      "account": "demo"
+    },
+    "observation_ready": true,
+    "execution_ready": false,
+    "readiness_reasons": [
+      "demo_read_only"
+    ]
+  },
+  "health": {
+    "readiness": {
+      "ready": false,
+      "reasons": [
+        "demo_read_only"
+      ]
+    }
+  },
+  "capabilities": {
+    "readOnly": true
+  },
+  "exposure": {
+    "accountEquityUsd": 250000.0,
+    "netDelta": 0.18,
+    "instruments": [
+      {
+        "instrumentName": "PRIMARY",
+        "size": 1.25,
+        "netDelta": 0.18
+      }
+    ],
+    "currencies": [
+      {
+        "currency": "PRIMARY",
+        "netDelta": 0.18
+      }
+    ]
+  },
+  "status": {
+    "activeCoin": "PRIMARY",
+    "accountValue": 250000.0,
+    "allPositions": [
+      {
+        "coin": "PRIMARY",
+        "size": 1.25,
+        "entryPrice": 99.5
+      }
+    ],
+    "allOrders": [
+      {
+        "oid": "demo-order-1",
+        "coin": "PRIMARY",
+        "side": "sell",
+        "sz": 0.5,
+        "limitPx": 104.0,
+        "reduceOnly": true
+      }
+    ]
+  },
+  "position": {
+    "coin": "PRIMARY",
+    "size": 1.25,
+    "entryPrice": 99.5
+  },
+  "orders": {
+    "count": 1,
+    "orders": [
+      {
+        "oid": "demo-order-1",
+        "coin": "PRIMARY",
+        "side": "sell",
+        "sz": 0.5,
+        "limitPx": 104.0,
+        "reduceOnly": true
+      }
+    ]
+  },
+  "state_hash": "demo_position_state"
+}

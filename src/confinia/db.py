@@ -5,7 +5,7 @@ import json
 import re
 import statistics
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping
 
 import psycopg
 from psycopg.rows import dict_row
@@ -26,6 +26,7 @@ _TIMEFRAME_UNIT_MS = {
 
 _MAX_MICROSTRUCTURE_SUMMARY_WINDOW_MS = 14_400_000
 _MAX_SPREAD_BAR_LOOKBACK_MS = 86_400_000
+_RELATION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 
 
 def resolve_dsn(source: str | Dict[str, Any]) -> str:
@@ -202,15 +203,17 @@ def _fetch_trade_bucket_sources(
     conn: psycopg.Connection,
     symbol: str,
     exchange: str,
+    *,
+    relation_name: str = "trade_buckets",
 ) -> List[Dict[str, Any]]:
     rows = _fetchall(
         conn,
-        """
+        f"""
         select timeframe,
                min(minute_start_ms) as first_bucket_ms,
                max(minute_start_ms) as last_bucket_ms,
                count(*)::bigint as bucket_count
-        from trade_buckets
+        from {relation_name}
         where symbol = %s
           and exchange = %s
         group by timeframe
@@ -296,9 +299,10 @@ def _select_trade_bucket_source(
     *,
     start_ms: int | None = None,
     end_ms: int | None = None,
+    relation_name: str = "trade_buckets",
 ) -> Dict[str, Any] | None:
     return _select_trade_bucket_source_from_sources(
-        _fetch_trade_bucket_sources(conn, symbol, exchange),
+        _fetch_trade_bucket_sources(conn, symbol, exchange, relation_name=relation_name),
         start_ms=start_ms,
         end_ms=end_ms,
     )
@@ -310,20 +314,22 @@ def _fetch_trade_bucket_rows(
     exchange: str,
     start_ms: int,
     source: Dict[str, Any] | None = None,
+    *,
+    relation_name: str = "trade_buckets",
 ) -> List[Dict[str, Any]]:
-    trade_bucket_source = source or _select_trade_bucket_source(conn, symbol, exchange)
+    trade_bucket_source = source or _select_trade_bucket_source(conn, symbol, exchange, relation_name=relation_name)
     if trade_bucket_source is None:
         return []
     timeframe = str(trade_bucket_source["timeframe"])
     rows = _fetchall(
         conn,
-        """
+        f"""
         select minute_start_ms as bucket_ms,
                price_volume::double precision as price_volume,
                volume::double precision as total_qty,
                trade_count::bigint as trades,
                updated_at_ms
-        from trade_buckets
+        from {relation_name}
         where symbol = %s
           and exchange = %s
           and timeframe = %s
@@ -494,12 +500,17 @@ def fetch_market_snapshot(
     *,
     chart_start_ms: int | None = None,
     chart_bucket_ms: int | None = None,
+    relations: Mapping[str, Any] | None = None,
 ) -> Dict[str, Any]:
+    trades_relation = _relation_name(relations, "trades", "trades")
+    orderbook_relation = _relation_name(relations, "orderbook_snapshots", "orderbook_snapshots")
+    trade_bucket_relation = _relation_name(relations, "trade_buckets", "trade_buckets")
+    spread_stats_relation = _relation_name(relations, "spread_stats_state_history", "spread_stats_state_history")
     latest_trade = _fetchone(
         core_conn,
-        """
+        f"""
         select timestamp_ms, exchange, symbol, price, quantity, side, is_taker, received_timestamp
-        from trades
+        from {trades_relation}
         where symbol = %s
         order by timestamp_ms desc
         limit 1
@@ -514,7 +525,7 @@ def fetch_market_snapshot(
         f"""
         select timestamp_ms, exchange, symbol, spread_bps, bid_depth_5, ask_depth_5,
                total_bid_volume, total_ask_volume, levels_count, is_full_snapshot
-        from orderbook_snapshots
+        from {orderbook_relation}
         {trade_where}
         order by timestamp_ms desc
         limit 1
@@ -522,7 +533,11 @@ def fetch_market_snapshot(
         trade_prefix_params,
     )
     lookback_start_ms = now_ms - 86_400_000
-    trade_bucket_sources = _fetch_trade_bucket_sources(indicator_conn, symbol, str(exchange)) if exchange else []
+    trade_bucket_sources = (
+        _fetch_trade_bucket_sources(indicator_conn, symbol, str(exchange), relation_name=trade_bucket_relation)
+        if exchange
+        else []
+    )
     trade_bucket_source = (
         _select_trade_bucket_source_from_sources(trade_bucket_sources, start_ms=lookback_start_ms, end_ms=now_ms)
         if exchange
@@ -544,13 +559,20 @@ def fetch_market_snapshot(
                 str(exchange),
                 lookback_start_ms,
                 source,
+                relation_name=trade_bucket_relation,
             )
             rows_by_timeframe[timeframe] = cached
         return cached
 
     trade_bucket_rows = load_rows_for_source(trade_bucket_source)
     microstructure_summary_start_ms = max(lookback_start_ms, now_ms - _MAX_MICROSTRUCTURE_SUMMARY_WINDOW_MS)
-    microstructure_window_bars = fetch_spread_bars(indicator_conn, symbol, microstructure_summary_start_ms, 300_000)
+    microstructure_window_bars = fetch_spread_bars(
+        indicator_conn,
+        symbol,
+        microstructure_summary_start_ms,
+        300_000,
+        relation_name=spread_stats_relation,
+    )
     spread_bars: List[Dict[str, Any]] = []
     spread_bars_issue: str | None = None
     if chart_start_ms is not None and chart_bucket_ms is not None and int(chart_bucket_ms) > 0:
@@ -562,6 +584,7 @@ def fetch_market_snapshot(
                 spread_chart_start_ms,
                 int(chart_bucket_ms),
                 statement_timeout_ms=15_000,
+                relation_name=spread_stats_relation,
             )
         except psycopg.errors.QueryCanceled as exc:
             spread_bars_issue = str(exc).strip() or "spread_bars_query_canceled"
@@ -613,11 +636,21 @@ def fetch_trade_bars(
     start_ms: int,
     bucket_ms: int,
     end_ms: int | None = None,
+    *,
+    relations: Mapping[str, Any] | None = None,
 ) -> List[Dict[str, Any]]:
     if not exchange:
         return []
-    source = _select_trade_bucket_source(conn, symbol, exchange, start_ms=start_ms, end_ms=end_ms)
-    rows = _fetch_trade_bucket_rows(conn, symbol, exchange, start_ms, source)
+    trade_bucket_relation = _relation_name(relations, "trade_buckets", "trade_buckets")
+    source = _select_trade_bucket_source(
+        conn,
+        symbol,
+        exchange,
+        start_ms=start_ms,
+        end_ms=end_ms,
+        relation_name=trade_bucket_relation,
+    )
+    rows = _fetch_trade_bucket_rows(conn, symbol, exchange, start_ms, source, relation_name=trade_bucket_relation)
     return _aggregate_trade_bars(rows, bucket_ms)
 
 
@@ -628,16 +661,17 @@ def fetch_spread_bars(
     bucket_ms: int,
     *,
     statement_timeout_ms: int | None = None,
+    relation_name: str = "spread_stats_state_history",
 ) -> List[Dict[str, Any]]:
     return _fetchall_with_statement_timeout(
         conn,
-        """
+        f"""
         select ((snapshot_ms / %s)::bigint * %s) as bucket_ms,
                avg(last_spread_bps)::double precision as avg_spread_bps,
                max(last_spread_bps)::double precision as max_spread_bps,
                min(last_spread_bps)::double precision as min_spread_bps,
                count(*)::bigint as samples
-        from spread_stats_state_history
+        from {relation_name}
         where symbol = %s
           and spread_stats_id = 'spread_stats'
           and snapshot_ms >= %s
@@ -650,14 +684,22 @@ def fetch_spread_bars(
     )
 
 
-def fetch_indicator_state(conn: psycopg.Connection, symbol: str, exchange: str | None) -> Dict[str, Any]:
+def fetch_indicator_state(
+    conn: psycopg.Connection,
+    symbol: str,
+    exchange: str | None,
+    *,
+    relations: Mapping[str, Any] | None = None,
+) -> Dict[str, Any]:
+    levels_relation = _relation_name(relations, "indicator_levels", "indicator_levels")
+    state_relation = _relation_name(relations, "indicator_state", "indicator_state")
     if exchange:
         levels = _fetchall(
             conn,
-            """
+            f"""
             select level_id, indicator_type, timeframe, exchange, price, anchor_start_ms, anchor_end_ms,
                    computed_at_ms, status, naked, touched_at_ms, symbol
-            from indicator_levels
+            from {levels_relation}
             where symbol = %s and exchange = %s
             order by computed_at_ms desc
             limit 64
@@ -667,10 +709,10 @@ def fetch_indicator_state(conn: psycopg.Connection, symbol: str, exchange: str |
     else:
         levels = _fetchall(
             conn,
-            """
+            f"""
             select level_id, indicator_type, timeframe, exchange, price, anchor_start_ms, anchor_end_ms,
                    computed_at_ms, status, naked, touched_at_ms, symbol
-            from indicator_levels
+            from {levels_relation}
             where symbol = %s
             order by computed_at_ms desc
             limit 64
@@ -679,9 +721,9 @@ def fetch_indicator_state(conn: psycopg.Connection, symbol: str, exchange: str |
         )
     state = _fetchall(
         conn,
-        """
+        f"""
         select component, stream, last_timestamp_ms, metadata, updated_at, symbol
-        from indicator_state
+        from {state_relation}
         where symbol = %s
         order by updated_at desc
         limit 16
@@ -702,10 +744,13 @@ def fetch_macro_state(
     *,
     now_ms: int | None = None,
     max_snapshot_age_ms: int = 0,
+    relations: Mapping[str, Any] | None = None,
 ) -> Dict[str, Any]:
+    registry_relation = _relation_name(relations, "macro_series_registry", "macro_series_registry")
+    observations_relation = _relation_name(relations, "macro_observations", "macro_observations")
     rows = _fetchall_retry_lock_timeout(
         conn,
-        """
+        f"""
         select registry.source,
                registry.series_id,
                latest_obs.observation_date,
@@ -718,7 +763,7 @@ def fetch_macro_state(
                registry.last_change_seen_ms,
                registry.last_error,
                registry.consecutive_failures
-        from macro_series_registry registry
+        from {registry_relation} registry
         left join lateral (
             select observation_date,
                    realtime_start,
@@ -726,7 +771,7 @@ def fetch_macro_state(
                    value,
                    value_text,
                    last_seen_ms
-            from macro_observations obs
+            from {observations_relation} obs
             where obs.source = registry.source
               and obs.series_id = registry.series_id
             order by observation_date desc, realtime_start desc
@@ -828,6 +873,18 @@ def _relation_identifier(name: str) -> sql.Composed:
     if not parts or any(not part for part in parts):
         raise ValueError(f"invalid relation name: {name!r}")
     return sql.SQL(".").join(sql.Identifier(part) for part in parts)
+
+
+def _relation_sql_name(name: str) -> str:
+    text = str(name or "").strip()
+    if not _RELATION_NAME_RE.fullmatch(text):
+        raise ValueError(f"invalid relation name: {name!r}")
+    return text
+
+
+def _relation_name(relations: Mapping[str, Any] | None, key: str, default: str) -> str:
+    mapping = relations or {}
+    return _relation_sql_name(str(mapping.get(key) or default))
 
 
 def fetch_options_surface_state(

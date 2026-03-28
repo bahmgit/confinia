@@ -1,0 +1,10 @@
+extends = "../../config/program.example.toml"
+
+[runtime]
+root_dir = "../../../.."
+
+[notifier]
+data_sources_path = "ops/confinia/profiles/local/data_sources.toml"
+
+[research_jobs]
+alpha_lab_config_path = "alpha-lab/config/alpha_lab.local.toml"

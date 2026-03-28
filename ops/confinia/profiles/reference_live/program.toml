@@ -1,0 +1,31 @@
+extends = "../local/program.toml"
+
+[positions]
+require_decision_safe = true
+
+[quant_engineering]
+enabled = true
+auto_run_approved = true
+
+[analysis]
+auto_run = true
+allow_workspace_write = true
+
+[research_jobs]
+enabled = true
+alpha_lab_config_path = "alpha-lab/config/alpha_lab.reference_live.toml"
+
+[frontier]
+enabled = true
+
+[guardian]
+enabled = true
+
+[agent_runtime]
+default_profile = "openai_auth"
+
+[prompting]
+policy_path = "ops/confinia/config/codex_policy.reference_live.toml"
+
+[notifier]
+data_sources_path = "ops/confinia/profiles/reference_live/data_sources.toml"

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Dict, List
 
 import requests
 
 from .domain_profile import domain_asset_code, domain_position_backend_label, program_domain_pack
+from .providers import normalize_data_provider
 from .secret_store import resolve_secret_ref
 from .util import canonical_json, resolve_env, sha256_text, utc_timestamp
 
@@ -41,6 +44,10 @@ def _get_json(section: Dict[str, Any], path: str) -> Any:
 
 def _required(section: Dict[str, Any]) -> bool:
     return bool(section.get("required", False))
+
+
+def _load_json_file(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _position_size_active(size: Any) -> bool:
@@ -191,6 +198,19 @@ def fetch_position_backend(
     *,
     asset_code: str = "PRIMARY",
     venue_label: str = "Position Backend",
+    root: Path | None = None,
+) -> Dict[str, Any]:
+    provider = normalize_data_provider("position_backend", section)
+    if provider == "file_position_awareness":
+        return _fetch_file_position_awareness(section, root=root)
+    return _fetch_http_position_backend(section, asset_code=asset_code, venue_label=venue_label)
+
+
+def _fetch_http_position_backend(
+    section: Dict[str, Any],
+    *,
+    asset_code: str = "PRIMARY",
+    venue_label: str = "Position Backend",
 ) -> Dict[str, Any]:
     if not section.get("enabled", False):
         return {"enabled": False, "required": _required(section), "available": False, "issues": []}
@@ -245,6 +265,49 @@ def fetch_position_backend(
     return payload
 
 
+def _resolve_path(root: Path | None, raw_path: str) -> Path:
+    path = Path(raw_path).expanduser()
+    if path.is_absolute() or root is None:
+        return path.resolve()
+    return (root / path).resolve()
+
+
+def _fetch_file_position_awareness(section: Dict[str, Any], *, root: Path | None = None) -> Dict[str, Any]:
+    if not section.get("enabled", False):
+        return {"enabled": False, "required": _required(section), "available": False, "issues": []}
+    raw_path = str(section.get("awareness_json_path") or "").strip()
+    if not raw_path:
+        return {
+            "enabled": True,
+            "required": _required(section),
+            "available": False,
+            "issues": ["file_position_awareness missing awareness_json_path"],
+        }
+    path = _resolve_path(root, raw_path)
+    try:
+        payload = _load_json_file(path)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "enabled": True,
+            "required": _required(section),
+            "available": False,
+            "issues": [f"file_position_awareness unavailable: {exc}"],
+        }
+    if not isinstance(payload, dict):
+        return {
+            "enabled": True,
+            "required": _required(section),
+            "available": False,
+            "issues": ["file_position_awareness payload must be an object"],
+        }
+    return {
+        "enabled": True,
+        "required": _required(section),
+        "available": bool(payload.get("available", True)),
+        **payload,
+    }
+
+
 def _source_rows(position_backend: Dict[str, Any]) -> List[tuple[str, Dict[str, Any]]]:
     return [("position_backend", position_backend)]
 
@@ -275,6 +338,7 @@ def fetch_position_awareness(data_sources, program) -> Dict[str, Any]:
         data_sources.position_backend,
         asset_code=asset_code,
         venue_label=venue_label,
+        root=getattr(data_sources, "root", None),
     )
     required = bool(program.positions.get("require_all_enabled_sources", False))
     source_rows = _source_rows(position_backend)

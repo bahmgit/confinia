@@ -8,8 +8,6 @@ import shutil
 import sys
 from typing import Any, Dict
 
-from .config_render import render_toml_document
-
 
 def _expand_dir(raw: str | None, default: Path) -> Path:
     text = str(raw or "").strip()
@@ -112,21 +110,23 @@ def resolve_source_root() -> Path:
 
 
 def ensure_home_dirs(home: ConfiniaHome) -> None:
+    for path in (home.config_root, home.data_root, home.cache_root, home.install_root):
+        path.mkdir(parents=True, exist_ok=True)
+    ensure_runtime_dirs(runtime_root=home.runtime_root, alpha_lab_root=home.alpha_lab_root)
+
+
+def ensure_runtime_dirs(*, runtime_root: Path, alpha_lab_root: Path) -> None:
     for path in (
-        home.config_root,
-        home.data_root,
-        home.cache_root,
-        home.runtime_root,
-        home.install_root,
-        home.runtime_root / "var",
-        home.runtime_root / "var" / "logs",
-        home.runtime_root / "var" / "health",
-        home.runtime_root / "var" / "confinia",
-        home.runtime_root / "site",
-        home.alpha_lab_root,
-        home.alpha_lab_root / "var",
-        home.alpha_lab_root / "var" / "control_plane",
-        home.alpha_lab_root / "var" / "logs",
+        runtime_root,
+        runtime_root / "var",
+        runtime_root / "var" / "logs",
+        runtime_root / "var" / "health",
+        runtime_root / "var" / "confinia",
+        runtime_root / "site",
+        alpha_lab_root,
+        alpha_lab_root / "var",
+        alpha_lab_root / "var" / "control_plane",
+        alpha_lab_root / "var" / "logs",
     ):
         path.mkdir(parents=True, exist_ok=True)
 
@@ -146,11 +146,10 @@ def _sync_tree(source: Path, target: Path, *, overwrite: bool = True) -> None:
         shutil.copy2(path, dest)
 
 
-def _materialize_alpha_lab_config(home: ConfiniaHome) -> None:
-    path = home.alpha_lab_config_path
+def _materialize_alpha_lab_config(path: Path, *, alpha_lab_root: Path) -> None:
     if not path.exists():
         return
-    runtime_root = (home.alpha_lab_root / "service_runtime").resolve()
+    runtime_root = (alpha_lab_root / "service_runtime").resolve()
     rendered = path.read_text(encoding="utf-8").replace("${ALPHA_LAB_RUNTIME_ROOT}", str(runtime_root))
     path.write_text(rendered, encoding="utf-8")
 
@@ -177,76 +176,57 @@ def _upsert_runtime_env(path: Path, assignments: Dict[str, str]) -> None:
     path.write_text("\n".join(rendered).rstrip() + "\n", encoding="utf-8")
 
 
-def seed_runtime_assets(*, home: ConfiniaHome, source_root: Path | None = None, overwrite: bool = True) -> Dict[str, str]:
-    ensure_home_dirs(home)
+def seed_runtime_tree(
+    *,
+    runtime_root: Path,
+    alpha_lab_root: Path,
+    source_root: Path | None = None,
+    overwrite: bool = True,
+) -> Dict[str, str]:
+    ensure_runtime_dirs(runtime_root=runtime_root.resolve(), alpha_lab_root=alpha_lab_root.resolve())
     source = resolve_source_root() if source_root is None else source_root.resolve()
     kernel_root = resolve_kernel_root(source)
-    _sync_tree(kernel_root / "ops" / "confinia", home.runtime_root / "ops" / "confinia", overwrite=overwrite)
-    _sync_tree(source / "alpha-lab" / "config", home.alpha_lab_root / "config", overwrite=overwrite)
-    _materialize_alpha_lab_config(home)
+    _sync_tree(kernel_root / "ops" / "confinia", runtime_root / "ops" / "confinia", overwrite=overwrite)
+    _sync_tree(source / "alpha-lab" / "config", alpha_lab_root / "config", overwrite=overwrite)
+    for path in sorted((alpha_lab_root / "config").glob("*.toml")):
+        _materialize_alpha_lab_config(path, alpha_lab_root=alpha_lab_root)
     return {
-        "runtime_root": str(home.runtime_root),
+        "runtime_root": str(runtime_root.resolve()),
+        "asset_root": str(runtime_root.resolve()),
+        "alpha_lab_root": str(alpha_lab_root.resolve()),
+    }
+
+
+def seed_runtime_assets(*, home: ConfiniaHome, source_root: Path | None = None, overwrite: bool = True) -> Dict[str, str]:
+    ensure_home_dirs(home)
+    payload = seed_runtime_tree(
+        runtime_root=home.runtime_root,
+        alpha_lab_root=home.alpha_lab_root,
+        source_root=source_root,
+        overwrite=overwrite,
+    )
+    return {
+        "runtime_root": str(home.runtime_root.resolve()),
         "config_root": str(home.config_root),
-        "asset_root": str(home.runtime_root),
-        "alpha_lab_root": str(home.alpha_lab_root),
+        "asset_root": payload["asset_root"],
+        "alpha_lab_root": payload["alpha_lab_root"],
     }
 
 
 def seed_bootstrap_files(*, home: ConfiniaHome, source_root: Path | None = None) -> Dict[str, str]:
+    from .profiles import materialize_profile
+
     ensure_home_dirs(home)
     source = resolve_source_root() if source_root is None else source_root.resolve()
-    kernel_config = resolve_kernel_root(source) / "ops" / "confinia" / "config"
     seed_runtime_assets(home=home, source_root=source, overwrite=False)
-    templates = (
-        (kernel_config / "program.example.toml", home.program_path),
-        (kernel_config / "data_sources.example.toml", home.data_sources_path),
+    materialize_profile(
+        "local",
+        program_path=home.program_path,
+        data_sources_path=home.data_sources_path,
+        alpha_lab_config_path=home.alpha_lab_config_path,
+        runtime_root=home.runtime_root,
+        source_root=source,
     )
-    for source_path, target_path in templates:
-        if not target_path.exists():
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source_path, target_path)
-    if home.program_path.exists():
-        try:
-            import tomllib  # type: ignore[attr-defined]
-        except ModuleNotFoundError:
-            import tomli as tomllib  # type: ignore[no-redef]
-        raw_program = tomllib.loads(home.program_path.read_text(encoding="utf-8"))
-        runtime = dict(raw_program.get("runtime") or {})
-        runtime["root_dir"] = str(home.runtime_root.resolve())
-        raw_program["runtime"] = runtime
-        notifier = dict(raw_program.get("notifier") or {})
-        notifier["data_sources_path"] = str(home.data_sources_path.resolve())
-        raw_program["notifier"] = notifier
-        research_jobs = dict(raw_program.get("research_jobs") or {})
-        research_jobs["alpha_lab_executable"] = str(current_alpha_lab_executable().resolve())
-        research_jobs["alpha_lab_config_path"] = str(home.alpha_lab_config_path.resolve())
-        research_jobs["alpha_lab_runtime_root"] = str((home.alpha_lab_root / "service_runtime").resolve())
-        raw_program["research_jobs"] = research_jobs
-        guardian = dict(raw_program.get("guardian") or {})
-        services = [dict(row) for row in list(guardian.get("services") or [])]
-        for row in services:
-            name = str(row.get("name") or "").strip()
-            if name == "confinia":
-                row["health_path"] = "var/health/hl_confinia_health.json"
-            elif name == "confinia_research_jobs":
-                row["health_path"] = "var/health/hl_confinia_research_jobs_health.json"
-            elif name == "alpha_lab":
-                row["health_path"] = str((home.alpha_lab_root / "var" / "control_plane" / "hl_alpha_lab_health.json").resolve())
-        guardian["services"] = services
-        raw_program["guardian"] = guardian
-        home.program_path.write_text(render_toml_document(raw_program), encoding="utf-8")
-    if home.data_sources_path.exists():
-        try:
-            import tomllib  # type: ignore[attr-defined]
-        except ModuleNotFoundError:
-            import tomli as tomllib  # type: ignore[no-redef]
-        raw_sources = tomllib.loads(home.data_sources_path.read_text(encoding="utf-8"))
-        alpha_lab = dict(raw_sources.get("alpha_lab") or {})
-        alpha_lab["latest_json_path"] = str((home.alpha_lab_root / "var" / "control_plane" / "latest_lab.json").resolve())
-        alpha_lab["latest_research_json_path"] = str((home.alpha_lab_root / "var" / "control_plane" / "latest_research.json").resolve())
-        alpha_lab["health_json_path"] = str((home.alpha_lab_root / "var" / "control_plane" / "hl_alpha_lab_health.json").resolve())
-        raw_sources["alpha_lab"] = alpha_lab
-        home.data_sources_path.write_text(render_toml_document(raw_sources), encoding="utf-8")
     _upsert_runtime_env(
         home.shared_env_path,
         {"ALPHA_LAB_RUNTIME_ROOT": str((home.alpha_lab_root / "service_runtime").resolve())},

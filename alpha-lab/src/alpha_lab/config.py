@@ -95,6 +95,16 @@ class AlphaLabConfig:
 
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_POLICY_INPUT_PROVIDER_SPECS: dict[str, dict[str, Any]] = {
+    "postgres_policy_input": {
+        "aliases": ("postgres", "reference"),
+        "required_all": ("market_core_dsn", "market_indicator_dsn", "macro_dsn", "options_dsn"),
+    },
+    "file_policy_input": {
+        "aliases": ("file",),
+        "required_all": ("policy_input_json_path",),
+    },
+}
 
 _DEFAULT_CONFIG: dict[str, Any] = {
     "runtime": {
@@ -124,10 +134,13 @@ _DEFAULT_CONFIG: dict[str, Any] = {
         "poll_sec": 300,
     },
     "data": {
+        "provider": "postgres_policy_input",
         "exchange": "primary",
         "symbol": "PRIMARY-USD",
         "macro_series_source": "fred",
         "options_surface_metrics_relation": "options_surface_metrics",
+        "policy_input_json_path": "",
+        "relation_overrides": {},
     },
     "domain": {
         "asset_label": "PRIMARY",
@@ -319,6 +332,13 @@ def _merge_defaults(defaults: Any, overrides: Any) -> Any:
     return overrides
 
 
+def _resolve_extends_path(base_path: Path, raw: str) -> Path:
+    candidate = Path(str(raw).strip()).expanduser()
+    if candidate.is_absolute():
+        return candidate.resolve()
+    return (base_path.parent / candidate).resolve()
+
+
 def canonical_trigger_state(value: Any) -> str:
     text = str(value or "").strip().lower()
     if text == "trigger":
@@ -334,10 +354,56 @@ def render_trigger_state(config: AlphaLabConfig, canonical: str) -> str:
 
 
 def load_config(path: Path) -> AlphaLabConfig:
-    source = _expand_env(tomllib.loads(path.read_text(encoding="utf-8")))
+    source = _expand_env(_load_toml(path))
     payload = _merge_defaults(_DEFAULT_CONFIG, source)
     required = ["runtime", "output", "polling", "data"]
     missing = [section for section in required if section not in payload]
     if missing:
         raise RuntimeError(f"alpha-lab config missing sections: {', '.join(missing)}")
+    payload["data"]["provider"] = normalize_policy_input_provider(payload.get("data") or {})
+    issues = validate_alpha_lab_config(payload)
+    if issues:
+        raise RuntimeError(f"alpha-lab config invalid: {'; '.join(issues)}")
     return AlphaLabConfig(root=path.parent.parent.resolve(), raw=payload)
+
+
+def _load_toml(path: Path, *, _seen: set[Path] | None = None) -> dict[str, Any]:
+    seen = set(_seen or set())
+    resolved = path.resolve()
+    if resolved in seen:
+        raise RuntimeError(f"alpha-lab config extends cycle detected: {resolved}")
+    seen.add(resolved)
+    payload = tomllib.loads(resolved.read_text(encoding="utf-8"))
+    extends = payload.pop("extends", None)
+    if extends in (None, "", []):
+        return payload
+    merged: dict[str, Any] = {}
+    parents = extends if isinstance(extends, list) else [extends]
+    for item in parents:
+        parent_payload = _load_toml(_resolve_extends_path(resolved, str(item)), _seen=seen)
+        merged = _merge_defaults(merged, parent_payload)
+    return _merge_defaults(merged, payload)
+
+
+def normalize_policy_input_provider(data_cfg: dict[str, Any]) -> str:
+    raw = str(data_cfg.get("provider") or "").strip().lower()
+    if not raw:
+        return "postgres_policy_input"
+    for name, spec in _POLICY_INPUT_PROVIDER_SPECS.items():
+        aliases = {name.lower(), *(str(item).strip().lower() for item in spec.get("aliases", ()) if str(item).strip())}
+        if raw in aliases:
+            return name
+    supported = ", ".join(sorted(_POLICY_INPUT_PROVIDER_SPECS))
+    raise RuntimeError(f"unsupported alpha-lab policy input provider: {raw} (supported: {supported})")
+
+
+def validate_alpha_lab_config(payload: dict[str, Any]) -> list[str]:
+    data_cfg = dict(payload.get("data") or {})
+    provider = normalize_policy_input_provider(data_cfg)
+    spec = _POLICY_INPUT_PROVIDER_SPECS[provider]
+    issues: list[str] = []
+    for key in spec.get("required_all", ()):
+        value = data_cfg.get(key)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            issues.append(f"data:{provider}:missing_{key}")
+    return issues

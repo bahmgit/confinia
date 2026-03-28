@@ -55,7 +55,7 @@ class RuntimePaths:
 
 
 def runtime_paths(config: AlphaLabConfig) -> RuntimePaths:
-    runtime_root = Path(config.runtime["runtime_root"]).resolve()
+    runtime_root = config.resolve_path(str(config.runtime["runtime_root"]))
     state_root = ensure_dir(runtime_root / "state")
     published_root = ensure_dir(runtime_root / "published")
     artifacts_root = ensure_dir(runtime_root / "artifacts")

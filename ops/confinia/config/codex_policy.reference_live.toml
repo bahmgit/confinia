@@ -1,0 +1,4 @@
+extends = "codex_policy.base.toml"
+
+max_parallel_roles = 4
+web_search_roles = "macro_scout,options_scout,external_research_desk,chief_strategist,quant_engineer,analysis_worker,frontier_explorer"

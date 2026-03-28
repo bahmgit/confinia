@@ -9,17 +9,17 @@ from confinia.agent_runtime import resolve_runtime_profile, run_agent_role, runt
 class _ProgramStub:
     def __init__(self) -> None:
         self.agent_runtime = {
-            "default_backend": "codex",
+            "default_backend": "codex_cli",
             "default_profile": "remote",
             "profiles": {
                 "remote": {
-                    "backend": "codex",
+                    "backend": "codex_cli",
                     "provider_mode": "openai_auth",
                     "codex_bin": "codex",
                     "model": "gpt-5.4",
                 },
                 "local": {
-                    "backend": "codex",
+                    "backend": "codex_cli",
                     "provider_mode": "oss",
                     "codex_bin": "codex",
                     "oss_provider": "ollama",
@@ -27,7 +27,7 @@ class _ProgramStub:
                     "model": "qwen3-coder",
                 },
                 "compat": {
-                    "backend": "codex",
+                    "backend": "codex_cli",
                     "provider_mode": "openai_compatible",
                     "provider_id": "compat",
                     "base_url": "http://127.0.0.1:4000/v1",

@@ -23,9 +23,9 @@ If a change request does not clearly belong to one of those surfaces, it is usua
 
 | If you want to change... | Change this surface | Why |
 | --- | --- | --- |
-| Runtime roots, sleep behavior, publishing, service policy | `ops/confinia/config/program.toml` | This is the main desk-runtime contract |
-| Market, macro, options, position, and alpha-lab inputs | `ops/confinia/config/data_sources.toml` | This is the evidence-ingestion contract |
-| Deterministic replay grids, predicate search, search controller, sequence model | `alpha-lab/config/alpha_lab.toml` | This is the empirical contract |
+| Runtime roots, sleep behavior, publishing, service policy | `ops/confinia/profiles/<name>/program.toml` or a materialized `program.toml` | This is the main desk-runtime contract |
+| Market, macro, options, position, and alpha-lab inputs | `ops/confinia/profiles/<name>/data_sources.toml` or a materialized `data_sources.toml` | This is the evidence-ingestion contract |
+| Deterministic replay grids, predicate search, search controller, sequence model | `alpha-lab/config/alpha_lab.<profile>.toml` or a materialized alpha-lab config | This is the empirical contract |
 | Role behavior and bounded research policy | `ops/confinia/prompts/codex/roles/` and related program prompts | Prompts define reasoning policy |
 | Structured output shape | `ops/confinia/prompts/codex/schemas/` | Schemas define the output contract |
 | Recurring bounded workflows | `ops/confinia/programs/` | Mandate programs define task overlays |
@@ -33,7 +33,17 @@ If a change request does not clearly belong to one of those surfaces, it is usua
 
 That map is one of the most important practical ideas in the repo.
 
-## `ops/confinia/config/program.toml`
+## Deployment Profiles
+
+The repo now exposes three first-class profile families:
+
+- `demo` for file-backed local exploration.
+- `local` for OSS users wiring their own data contracts.
+- `reference_live` for the original managed/reference posture.
+
+Use `confinia profiles init --name <profile>` to materialize a coherent triplet of configs into your local runtime roots.
+
+## `program.toml`
 
 This is the main desk-runtime contract.
 
@@ -51,7 +61,7 @@ It configures things such as:
 
 Use this file when the question is fundamentally about how the continuous runtime should behave.
 
-## `ops/confinia/config/data_sources.toml`
+## `data_sources.toml`
 
 This is the data-ingestion contract.
 
@@ -67,7 +77,7 @@ It configures:
 
 Use this file when the evidence surface itself should change.
 
-## `alpha-lab/config/alpha_lab.toml`
+## `alpha-lab.toml`
 
 This is the deterministic empirical contract.
 
@@ -164,3 +174,4 @@ This division is not bureaucracy. It is what keeps the system explainable after 
 - [Architecture](architecture.md)
 - [Continuous Runtime](runtime.md)
 - [Alpha-Lab](alpha-lab.md)
+- [Deployment Profiles](deployment-profiles.md)

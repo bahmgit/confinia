@@ -1,3 +1,5 @@
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -118,6 +120,20 @@ class PositionTests(unittest.TestCase):
         self.assertIsNone(payload_a['summary']['primary_position'])
         self.assertIsNone(payload_b['summary']['primary_position'])
         self.assertEqual(payload_a['state_hash'], payload_b['state_hash'])
+
+    def test_position_backend_supports_file_provider(self) -> None:
+        sample = {
+            'available': True,
+            'summary': {'venue': 'position_backend', 'observation_ready': True, 'execution_ready': False},
+            'state_hash': 'file-hash',
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'awareness.json'
+            path.write_text('{"available": true, "summary": {"venue": "position_backend", "observation_ready": true, "execution_ready": false}, "state_hash": "file-hash"}', encoding='utf-8')
+            payload = fetch_position_backend({'enabled': True, 'provider': 'file_position_awareness', 'awareness_json_path': str(path)})
+        self.assertEqual(payload['summary'], sample['summary'])
+        self.assertEqual(payload['state_hash'], sample['state_hash'])
+        self.assertTrue(payload['available'])
 
     @patch('confinia.positions.fetch_position_backend')
     def test_position_awareness_distinguishes_observation_and_execution(self, mock_hl) -> None:

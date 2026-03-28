@@ -1,0 +1,23 @@
+{
+  "source": "options_data",
+  "snapshot_ms": 1774655820000,
+  "snapshot_iso": "2026-03-27T23:57:00Z",
+  "issues": [],
+  "underlying_price": 102.4,
+  "expiries": [
+    {
+      "expiry": "2026-04-24",
+      "atm_iv_avg": 0.43,
+      "put_minus_call_iv": 0.02,
+      "call_iv_avg": 0.42,
+      "put_iv_avg": 0.44
+    },
+    {
+      "expiry": "2026-05-29",
+      "atm_iv_avg": 0.45,
+      "put_minus_call_iv": 0.01,
+      "call_iv_avg": 0.445,
+      "put_iv_avg": 0.455
+    }
+  ]
+}

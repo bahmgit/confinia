@@ -10,14 +10,22 @@ try:
 except ModuleNotFoundError:
     import tomli as tomllib  # type: ignore[no-redef]
 
+from .providers import (
+    normalize_data_sources_config,
+    normalize_program_runtime_config,
+    validate_data_sources_config,
+    validate_program_runtime_config,
+)
+from .domain_profile import materialize_domain_overlay
+
 
 _PROGRAM_DEFAULTS: Dict[str, Any] = {
     "agent_runtime": {
-        "default_backend": "codex",
+        "default_backend": "codex_cli",
         "default_profile": "openai_auth",
         "profiles": {
             "openai_auth": {
-                "backend": "codex",
+                "backend": "codex_cli",
                 "provider_mode": "openai_auth",
                 "codex_bin": "codex",
             }
@@ -71,8 +79,8 @@ _PROGRAM_DEFAULTS: Dict[str, Any] = {
         "put_structure_label": "primary_put_structure",
         "call_structure_label": "primary_call_structure",
         "macro_thesis_kind": "macro_context_thesis",
-        "generated_root": "ops/confinia/domain/generated",
-        "profile_path": "ops/confinia/domain/profile.toml",
+        "generated_root": "var/domain/generated",
+        "profile_path": "var/domain/profile.toml",
         "exchange_id": "primary",
         "position_backend_label": "Position Backend",
     },
@@ -247,6 +255,16 @@ def _runtime_root_from_raw(config_path: Path, raw: Dict[str, Any]) -> Path:
     if path.is_absolute():
         return path.resolve()
     return (_config_root(config_path) / path).resolve()
+
+
+def _kernel_root(runtime_root: Path) -> Path:
+    direct = runtime_root / "ops" / "confinia" / "prompts"
+    if direct.exists():
+        return runtime_root
+    package_root = Path(__file__).resolve().parents[2]
+    if (package_root / "ops" / "confinia" / "prompts").exists():
+        return package_root
+    return runtime_root
 
 
 @dataclass(frozen=True)
@@ -530,8 +548,29 @@ class DataSourcesConfig:
 
 
 
-def _load_toml(path: Path) -> Dict[str, Any]:
-    return tomllib.loads(path.read_text(encoding="utf-8"))
+def _resolve_extends_path(base_path: Path, raw: str) -> Path:
+    candidate = Path(str(raw).strip()).expanduser()
+    if candidate.is_absolute():
+        return candidate.resolve()
+    return (base_path.parent / candidate).resolve()
+
+
+def _load_toml(path: Path, *, _seen: set[Path] | None = None) -> Dict[str, Any]:
+    seen = set(_seen or set())
+    resolved = path.resolve()
+    if resolved in seen:
+        raise RuntimeError(f"config extends cycle detected: {resolved}")
+    seen.add(resolved)
+    payload = tomllib.loads(resolved.read_text(encoding="utf-8"))
+    extends = payload.pop("extends", None)
+    if extends in (None, "", []):
+        return payload
+    merged: Dict[str, Any] = {}
+    parents = extends if isinstance(extends, list) else [extends]
+    for item in parents:
+        parent_payload = _load_toml(_resolve_extends_path(resolved, str(item)), _seen=seen)
+        merged = _merge_defaults(merged, parent_payload)
+    return _merge_defaults(merged, payload)
 
 
 def _merge_defaults(defaults: Any, overrides: Any) -> Any:
@@ -549,6 +588,14 @@ def _merge_defaults(defaults: Any, overrides: Any) -> Any:
 def load_program(path: Path) -> ProgramConfig:
     source = _load_toml(path)
     raw = _merge_defaults(_PROGRAM_DEFAULTS, source)
+    raw = normalize_program_runtime_config(raw)
+    runtime_root = _runtime_root_from_raw(path.resolve(), raw)
+    materialize_domain_overlay(
+        runtime_root=runtime_root,
+        kernel_root=_kernel_root(runtime_root),
+        raw_program=raw,
+        raw_data_sources={},
+    )
     required = [
         "program",
         "runtime",
@@ -574,14 +621,21 @@ def load_program(path: Path) -> ProgramConfig:
     missing = [name for name in required if name not in raw]
     if missing:
         raise RuntimeError(f"program config missing sections: {', '.join(missing)}")
-    return ProgramConfig(root=_runtime_root_from_raw(path.resolve(), raw), raw=raw)
+    issues = validate_program_runtime_config(raw)
+    if issues:
+        raise RuntimeError(f"program config invalid: {'; '.join(issues)}")
+    return ProgramConfig(root=runtime_root, raw=raw)
 
 
 def load_data_sources(path: Path) -> DataSourcesConfig:
     source = _load_toml(path)
     raw = _merge_defaults(_DATA_SOURCES_DEFAULTS, source)
+    raw = normalize_data_sources_config(raw)
     required = ["market_core", "market_indicator", "macro", "options", "web", "alpha_lab"]
     missing = [name for name in required if name not in raw]
     if missing:
         raise RuntimeError(f"data source config missing sections: {', '.join(missing)}")
+    issues = validate_data_sources_config(raw)
+    if issues:
+        raise RuntimeError(f"data source config invalid: {'; '.join(issues)}")
     return DataSourcesConfig(root=_config_root(path), raw=raw)

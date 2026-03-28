@@ -64,6 +64,38 @@ metrics_window_runs = 32
             self.assertEqual(config.evaluation["search_budget_trial_threshold"], 250)
             self.assertEqual(config.predicate_search["max_single_predicates_per_base"], 16)
 
+    def test_load_config_supports_file_policy_input_provider(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config_dir = root / "config"
+            config_dir.mkdir(parents=True)
+            input_path = root / "policy_input.json"
+            input_path.write_text(
+                '{"as_of_ms": 1, "as_of_utc": "1970-01-01T00:00:00Z", "current_price": 1.0, "event_bars": [], "touched_levels": [], "active_levels": [], "feature_rows": [], "current_feature_snapshot": {}, "data_quality_snapshot": {}, "issues": []}',
+                encoding="utf-8",
+            )
+            path = config_dir / "alpha_lab.toml"
+            path.write_text(
+                f"""
+[runtime]
+runtime_root = "runtime"
+
+[output]
+health_path = "var/health/test.json"
+
+[polling]
+poll_sec = 60
+
+[data]
+provider = "file_policy_input"
+policy_input_json_path = "{input_path}"
+                """.strip(),
+                encoding="utf-8",
+            )
+            config = load_config(path)
+            self.assertEqual(config.data["provider"], "file_policy_input")
+            self.assertEqual(config.data["policy_input_json_path"], str(input_path))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,204 @@
+{
+  "exchange": "demo_exchange",
+  "latest_trade": {
+    "price": 102.4,
+    "qty": 3.2,
+    "side": "buy",
+    "timestamp_ms": 1774656000000
+  },
+  "latest_orderbook": {
+    "timestamp_ms": 1774656005000,
+    "spread_bps": 0.82,
+    "bid_depth_5": 185.0,
+    "ask_depth_5": 162.0,
+    "total_bid_volume": 420.0,
+    "total_ask_volume": 391.0,
+    "levels_count": 10
+  },
+  "trade_bucket_source": "demo_trade_bars",
+  "microstructure_bar_source": "demo_spread_bars",
+  "windows": [
+    {
+      "label": "5m",
+      "trade_coverage": {
+        "coverage_ratio": 1.0,
+        "start_complete": true,
+        "end_complete": true,
+        "history_complete": true,
+        "requested_start_ms": 1774655700000,
+        "requested_end_ms": 1774656000000,
+        "available_start_ms": 1774655700000,
+        "available_end_ms": 1774656000000,
+        "end_lag_ms": 1000,
+        "source_first_bucket_ms": 1774655700000,
+        "source_last_bucket_ms": 1774656000000,
+        "bucket_timeframe": "5m",
+        "timeframe_window_ms": 300000
+      },
+      "trade_stats": {
+        "trades": 18,
+        "return_bps": 14.0
+      },
+      "derived_return_state": {
+        "sample_count": 5,
+        "realized_vol_bps": 42.0
+      },
+      "microstructure_stats": {
+        "snapshots": 12,
+        "mean_spread_bps": 0.84,
+        "mean_queue_imbalance": 0.08
+      }
+    },
+    {
+      "label": "1h",
+      "trade_coverage": {
+        "coverage_ratio": 1.0,
+        "start_complete": true,
+        "end_complete": true,
+        "history_complete": true,
+        "requested_start_ms": 1774652400000,
+        "requested_end_ms": 1774656000000,
+        "available_start_ms": 1774652400000,
+        "available_end_ms": 1774656000000,
+        "end_lag_ms": 1000,
+        "source_first_bucket_ms": 1774652400000,
+        "source_last_bucket_ms": 1774656000000,
+        "bucket_timeframe": "1h",
+        "timeframe_window_ms": 3600000
+      },
+      "trade_stats": {
+        "trades": 126,
+        "return_bps": 48.0
+      },
+      "derived_return_state": {
+        "sample_count": 12,
+        "realized_vol_bps": 83.0
+      },
+      "microstructure_stats": {
+        "snapshots": 48,
+        "mean_spread_bps": 0.92,
+        "mean_queue_imbalance": 0.05
+      }
+    },
+    {
+      "label": "4h",
+      "trade_coverage": {
+        "coverage_ratio": 1.0,
+        "start_complete": true,
+        "end_complete": true,
+        "history_complete": true,
+        "requested_start_ms": 1774641600000,
+        "requested_end_ms": 1774656000000,
+        "available_start_ms": 1774641600000,
+        "available_end_ms": 1774656000000,
+        "end_lag_ms": 1000,
+        "source_first_bucket_ms": 1774641600000,
+        "source_last_bucket_ms": 1774656000000,
+        "bucket_timeframe": "4h",
+        "timeframe_window_ms": 14400000
+      },
+      "trade_stats": {
+        "trades": 428,
+        "return_bps": 121.0
+      },
+      "derived_return_state": {
+        "sample_count": 24,
+        "realized_vol_bps": 132.0
+      },
+      "microstructure_stats": {
+        "snapshots": 96,
+        "mean_spread_bps": 1.08,
+        "mean_queue_imbalance": 0.03
+      }
+    }
+  ],
+  "spread_bars": [
+    {
+      "bucket_ms": 1774652400000,
+      "spread_bps": 1.12,
+      "depth_imbalance": 0.03
+    },
+    {
+      "bucket_ms": 1774653300000,
+      "spread_bps": 0.98,
+      "depth_imbalance": 0.05
+    },
+    {
+      "bucket_ms": 1774654200000,
+      "spread_bps": 0.91,
+      "depth_imbalance": 0.07
+    },
+    {
+      "bucket_ms": 1774655100000,
+      "spread_bps": 0.85,
+      "depth_imbalance": 0.08
+    },
+    {
+      "bucket_ms": 1774656000000,
+      "spread_bps": 0.82,
+      "depth_imbalance": 0.09
+    }
+  ],
+  "trade_bars": [
+    {
+      "bucket_ms": 1774652400000,
+      "open_px": 100.0,
+      "high_px": 100.8,
+      "low_px": 99.7,
+      "close_px": 100.5,
+      "trades": 44,
+      "total_qty": 28.0,
+      "total_quote_qty": 2814.0,
+      "signed_quote_flow": 210.0,
+      "taker_share": 0.48
+    },
+    {
+      "bucket_ms": 1774653300000,
+      "open_px": 100.5,
+      "high_px": 101.4,
+      "low_px": 100.3,
+      "close_px": 101.1,
+      "trades": 39,
+      "total_qty": 25.0,
+      "total_quote_qty": 2520.0,
+      "signed_quote_flow": 188.0,
+      "taker_share": 0.51
+    },
+    {
+      "bucket_ms": 1774654200000,
+      "open_px": 101.1,
+      "high_px": 101.9,
+      "low_px": 100.9,
+      "close_px": 101.6,
+      "trades": 36,
+      "total_qty": 23.0,
+      "total_quote_qty": 2342.0,
+      "signed_quote_flow": 172.0,
+      "taker_share": 0.52
+    },
+    {
+      "bucket_ms": 1774655100000,
+      "open_px": 101.6,
+      "high_px": 102.5,
+      "low_px": 101.2,
+      "close_px": 102.1,
+      "trades": 41,
+      "total_qty": 27.0,
+      "total_quote_qty": 2754.0,
+      "signed_quote_flow": 205.0,
+      "taker_share": 0.54
+    },
+    {
+      "bucket_ms": 1774656000000,
+      "open_px": 102.1,
+      "high_px": 102.8,
+      "low_px": 101.9,
+      "close_px": 102.4,
+      "trades": 33,
+      "total_qty": 21.0,
+      "total_quote_qty": 2146.0,
+      "signed_quote_flow": 143.0,
+      "taker_share": 0.53
+    }
+  ]
+}

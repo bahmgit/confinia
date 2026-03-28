@@ -1,0 +1,30 @@
+extends = "../local/program.toml"
+
+[research_jobs]
+enabled = false
+alpha_lab_config_path = "alpha-lab/config/alpha_lab.demo.toml"
+
+[frontier]
+enabled = false
+
+[guardian]
+enabled = false
+
+[quant_engineering]
+enabled = false
+auto_run_approved = false
+
+[analysis]
+enabled = false
+auto_run = false
+allow_workspace_write = false
+
+[research_packet]
+max_orderbook_age_ms = 31536000000
+max_indicator_age_ms = 31536000000
+
+[agent_runtime]
+default_profile = "local_ollama"
+
+[notifier]
+data_sources_path = "ops/confinia/profiles/demo/data_sources.toml"
